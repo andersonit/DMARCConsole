@@ -1,169 +1,124 @@
 # Backend Scripts Documentation
 
-This directory contains the backend scripts for the DMARCConsole DMARC monitoring system. These scripts are designed to be run via cron jobs for automated processing.
+This directory contains the backend scripts for DMARCConsole. They are
+designed to be run from the command line via cron. All schedule times below
+are UTC, matching the reference crontab at the end of this document.
 
 ## Available Scripts
 
-### 1. `fetch_reports.php` - DMARC Report Fetcher
+### 1. `fetch_reports.php` - Report Fetcher
 
-Fetches DMARC reports from configured IMAP mailboxes and processes them into the database.
+Connects to the report mailbox over IMAP and processes new report emails
+into the database.
 
-**Usage:**
 ```bash
 php fetch_reports.php
 ```
 
-**Options:**
-- No command-line options available
-- Debug mode can be enabled in `config/conf.php` by setting `$debug['fetch_reports'] = true`
-
-**Purpose:**
-- Connects to IMAP mailboxes configured in `config/conf.php`
-- Downloads and processes XML DMARC reports
-- Stores report data in the database
-- Moves processed emails to appropriate folders
-
----
+- Processes **UNSEEN** messages only.
+- Parses all three report types: DMARC aggregate (rua), DMARC forensic
+  (ruf), and SMTP TLS reports (TLS-RPT).
+- Successfully handled messages are moved to `INBOX.processed`; messages
+  that cannot be processed are moved to `INBOX.failed`.
+- During processing, each report's sending IPs are identified (GeoIP
+  country/city and ASN/organization) and authentication failures get a
+  plain-language diagnosis.
+- Mailbox connection settings (`imap_host`, `imap_username`,
+  `imap_password`, ...) live in the `admin_settings` table and are managed
+  from the admin panel.
 
 ### 2. `summary_report.php` - Summary Report Generator
 
-Generates and sends summary reports to configured recipients based on customer report frequency settings.
+Generates and emails summary reports to the recipients configured in the
+admin panel. Each recipient has their own frequency (daily or weekly) and
+their own selection of monitored domains.
 
-**Usage:**
 ```bash
-php summary_report.php [OPTIONS]
+php summary_report.php --all [--period=PERIOD] [--frequency=FREQUENCY]
+php summary_report.php --all --start-date=YYYY-MM-DD --end-date=YYYY-MM-DD
 ```
 
 **Options:**
-- `--all` - Process all customers (required for automated cron jobs)
-- `--customer=ID` - Process only a specific customer (by customer ID)
-- `--period=PERIOD` - Override the report period
-  - Valid periods: `last1day`, `last7days`, `last30days`
-- `--frequency=FREQUENCY` - Filter customers by report frequency (only with `--all`)
-  - Valid frequencies: `daily`, `weekly`, `monthly`
+- `--all` - Send to all recipients (required for cron runs)
+- `--period=PERIOD` - `last1day`, `last7days`, or `last30days`
+- `--start-date` / `--end-date` - Custom range (both required together)
+- `--frequency=FREQUENCY` - Only recipients with this frequency
+  (`daily` or `weekly`); only valid with `--all`
 
-**Examples:**
-```bash
-# Process all customers with their configured frequency
-php summary_report.php --all
-
-# Process all customers with daily frequency only
-php summary_report.php --all --frequency=daily
-
-# Process specific customer
-php summary_report.php --customer=123
-
-# Process all customers with weekly frequency for last 7 days
-php summary_report.php --all --frequency=weekly --period=last7days
-```
-
-**Purpose:**
-- Generates HTML summary reports from DMARC data
-- Sends reports via email to configured recipients
-- Respects customer report frequency settings (daily/weekly/monthly)
-- Tracks when reports were last sent to avoid duplicates
-
----
+**Daily watermark:** the scheduled daily run
+(`--all --period=last1day --frequency=daily`) does not use a fixed 24-hour
+window. It selects every report *loaded* since the previous daily run,
+tracked by the `last_daily_summary_watermark` value in `admin_settings`,
+so a report is never missed or double-sent no matter when its email
+arrived. Manual runs and other invocations never read or move the
+watermark.
 
 ### 3. `cleanup_reports.php` - Report and Mailbox Cleanup
 
-Removes old DMARC reports from the database and cleans up processed emails from mailboxes based on retention policies.
+Nightly housekeeping with **two independent retention policies**:
 
-**Usage:**
 ```bash
-php cleanup_reports.php [OPTIONS]
+php cleanup_reports.php [--reports-only | --mailbox-only]
 ```
 
-**Options:**
-- `--reports-only` - Only clean database reports, skip mailbox cleanup
-- `--mailbox-only` - Only clean mailboxes, skip database cleanup
-- No options - Clean both database reports and mailboxes (default)
+- **Database retention** - setting `report_retention_days`. When greater
+  than 0, aggregate reports (with their records), TLS-RPT reports, and
+  forensic reports older than that many days are deleted. **The default
+  is 0, which disables database cleanup entirely: report history is kept
+  forever.**
+- **Mailbox retention** - setting `mailbox_retention_days` (default 14).
+  SEEN messages in the report mailbox older than that many days are
+  deleted (the `INBOX` and `INBOX.processed` folders). The
+  `INBOX.failed` folder is **never** cleaned automatically, so failed
+  report emails remain available for troubleshooting.
 
-**Examples:**
-```bash
-# Clean both database and mailboxes (default)
-php cleanup_reports.php
+### 4. `update_geoip_databases.php` - GeoIP Database Updater
 
-# Only clean old database reports
-php cleanup_reports.php --reports-only
-
-# Only clean mailbox folders
-php cleanup_reports.php --mailbox-only
-```
-
-**Purpose:**
-- Removes old DMARC reports based on customer package retention settings
-- Cleans processed emails from IMAP mailbox folders
-- Helps manage database size and mailbox storage
-- Respects per-customer retention policies
-
----
+Refreshes the local GeoLite2 City and ASN databases used for sender
+identification. Run nightly with `--quiet`.
 
 ## Configuration
 
-All scripts use configuration from `config/conf.php`. Key configuration areas:
-
-- **Database settings**: `$database` array
-- **IMAP settings**: `$mailboxes` array  
-- **Debug settings**: `$debug` array
-- **Logging settings**: `$logging` array
-- **Cleanup settings**: `$cleaner` array
-- **Fetcher settings**: `$fetcher` array
+The bootstrap config files (`config/conf.php`, `admin/inc/config.php`)
+contain **only** the database credentials. Every other setting lives in
+the `admin_settings` table and is resolved by `inc/config_resolver.php`
+with the precedence: environment variable (`DMARC_<KEY>`) > database >
+file default. Manage settings in the admin panel under **System
+Settings** rather than editing files.
 
 ## Logging
 
-All scripts log their activities to files in the `logs/` directory:
+Each script logs to the `logs/` directory:
 
-- `fetch_reports.log` - Report fetching activities
-- `summary_reports.log` - Summary report generation
-- `cleanup_reports.log` - Cleanup activities
-- `php_errors.log` - PHP errors and warnings
+- `fetch_reports.log`
+- `summary_reports.log`
+- `cleanup_reports.log`
+- `geoip_update.log`
 
-Debug output can be enabled per script in `config/conf.php`.
+## Sample Cron Configuration
 
-## Sample Cron Job Configuration
-
-Add these lines to your crontab (`crontab -e`) for automated operation:
+Adjust the path to your installation directory:
 
 ```bash
-# Fetch DMARC reports every 30 minutes
-*/30 * * * * cd /var/www/dmarcconsole && php backend/fetch_reports.php
+# Fetch reports every 30 minutes
+*/30 * * * * cd /var/www/dmarcconsole/backend && php fetch_reports.php >> /var/www/dmarcconsole/logs/fetch_reports.log 2>&1
 
-# Daily summary reports at 8:00 AM
-0 8 * * * cd /var/www/dmarcconsole && php backend/summary_report.php --all --frequency=daily
+# Daily summary at 08:00 UTC (watermark-based)
+0 8 * * * cd /var/www/dmarcconsole/backend && php summary_report.php --all --period=last1day --frequency=daily >> /var/www/dmarcconsole/logs/summary_reports.log 2>&1
 
-# Weekly summary reports at 8:00 AM on Mondays  
-0 8 * * 1 cd /var/www/dmarcconsole && php backend/summary_report.php --all --frequency=weekly
+# Weekly summary Mondays at 08:00 UTC
+0 8 * * 1 cd /var/www/dmarcconsole/backend && php summary_report.php --all --period=last7days --frequency=weekly >> /var/www/dmarcconsole/logs/summary_reports.log 2>&1
 
-# Monthly summary reports at 8:00 AM on the 1st of each month
-0 8 1 * * cd /var/www/dmarcconsole && php backend/summary_report.php --all --frequency=monthly
+# Cleanup nightly at 02:00 UTC
+0 2 * * * cd /var/www/dmarcconsole/backend && php cleanup_reports.php >> /var/www/dmarcconsole/logs/cleanup_reports.log 2>&1
 
-# Clean up old reports daily at 2:00 AM
-0 2 * * * cd /var/www/dmarcconsole && php backend/cleanup_reports.php
-
-# Optional: Clean only database reports at 1:00 AM (if mailbox cleanup is handled separately)
-# 0 1 * * * cd /var/www/dmarcconsole && php backend/cleanup_reports.php --reports-only
+# GeoIP database update nightly at 03:00 UTC
+0 3 * * * cd /var/www/dmarcconsole && php backend/update_geoip_databases.php --quiet >> /var/www/dmarcconsole/logs/geoip_update.log 2>&1
 ```
-
-## Timezone Configuration
-
-All scripts automatically detect and use the server's timezone for consistent logging. This ensures that:
-
-- Log timestamps match server time
-- Cron job execution times align with logged activities  
-- Report processing times are accurately recorded
-
-## Error Handling
-
-- Database connection failures are logged and cause script termination
-- IMAP connection issues are logged but allow script continuation
-- Processing errors are logged with detailed context
-- All errors are written to both log files and PHP's error log
 
 ## Security Notes
 
-- Scripts should only be run from the command line (CLI)
-- Database credentials are stored in `config/conf.php`
-- IMAP credentials are stored in `config/conf.php`
-- Log files may contain sensitive information - secure appropriately
-- Ensure proper file permissions on the entire directory structure
+- Scripts are CLI-only; they are not reachable through the web panel.
+- Database credentials live in the gitignored bootstrap config files;
+  all other credentials (IMAP, SMTP) live in `admin_settings`.
+- Log files may contain report metadata - secure them appropriately.
