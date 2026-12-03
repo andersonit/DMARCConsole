@@ -1,9 +1,18 @@
 <?php
 /**
  * DMARCConsole Report Cleanup Script
- * 
- * This script removes old DMARC reports from the database based on retention policies.
- * It helps manage database size by cleaning up expired report data.
+ *
+ * Two independent retention policies, both configured under Settings
+ * (admin_settings) and resolved via inc/config_resolver.php:
+ *
+ *   - report_retention_days (database): how long aggregate, TLS-RPT and
+ *     forensic reports are kept in the database. 0 (the default) keeps
+ *     ALL report history forever — database cleanup is disabled.
+ *   - mailbox_retention_days (mailbox): processed report emails older
+ *     than this many days are deleted from the mailbox over IMAP. The
+ *     fetcher's failed folder follows cleaner_mailbox_failed ('none',
+ *     the default, means it is never cleaned).
+ *
  * Designed to be run via cron job.
  * 
  * Usage: php backend/cleanup_reports.php [OPTIONS]
@@ -101,13 +110,18 @@ class DmarcReportCleaner {
     }
     
     /**
-     * Clean database reports based on the single instance retention
-     * setting ($cleaner['retention_days'] in config/conf.php).
+     * Clean database reports based on the report_retention_days setting
+     * ($cleaner['report_retention_days']). A value of 0 disables database
+     * cleanup entirely: all report history is kept.
      */
     private function cleanDatabaseReports() {
+        $retentionDays = (int)($this->cleanerConfig['report_retention_days'] ?? 0);
+        if ($retentionDays <= 0) {
+            $this->log("Database retention disabled (report_retention_days=0) — keeping all report history");
+            return;
+        }
+
         $this->log("Starting database reports cleanup...");
-        
-        $retentionDays = (int)($this->cleanerConfig['retention_days'] ?? 30);
         $cutoffDate = time() - ($retentionDays * 24 * 60 * 60);
         
         $this->log("Retention: {$retentionDays} days (cutoff: " . date('Y-m-d', $cutoffDate) . ")");
@@ -186,7 +200,12 @@ class DmarcReportCleaner {
      * report window). Policy rows cascade from tlsrpt_reports.
      */
     private function cleanNewReportTables() {
-        $retentionDays = (int)($this->cleanerConfig['retention_days'] ?? 30);
+        $retentionDays = (int)($this->cleanerConfig['report_retention_days'] ?? 0);
+        if ($retentionDays <= 0) {
+            $this->log("Database retention disabled (report_retention_days=0) — keeping all TLS-RPT and forensic history");
+            return;
+        }
+
         $cutoffDate = time() - ($retentionDays * 24 * 60 * 60);
         $cutoff = date('Y-m-d H:i:s', $cutoffDate);
         
@@ -206,7 +225,10 @@ class DmarcReportCleaner {
     }
     
     /**
-     * Clean mailboxes based on conf.php settings
+     * Clean mailboxes based on the mailbox_retention_days setting
+     * ($cleaner['mailboxes']['days_old']): SEEN messages older than the
+     * retention are deleted; the failed folder follows
+     * cleaner_mailbox_failed ('none' = never cleaned).
      */
     private function cleanMailboxes() {
         $this->log("Starting mailbox cleanup...");
@@ -290,7 +312,7 @@ class DmarcReportCleaner {
             return;
         }
         
-        $daysOld = $this->cleanerConfig['mailboxes']['days_old'] ?? 30;
+        $daysOld = $this->cleanerConfig['mailboxes']['days_old'] ?? 14;
         
         $cutoffDate = date('d-M-Y', time() - ($daysOld * 24 * 60 * 60));
         

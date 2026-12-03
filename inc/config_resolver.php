@@ -9,7 +9,7 @@
  *     environment variable  >  admin_settings (database)  >  file/default
  *
  * The environment name for a setting key is DMARC_<KEY> in upper case
- * (e.g. retention_days -> DMARC_RETENTION_DAYS), which is how a Docker
+ * (e.g. report_retention_days -> DMARC_REPORT_RETENTION_DAYS), which is how a Docker
  * deployment injects values without touching files or the database.
  * Bootstrap database credentials are NOT resolved here (they are needed
  * before the database can be read); they live in config/conf.php and
@@ -68,9 +68,12 @@ function dmarc_config_map() {
         'summary_no_reports_subject'           => ['section' => 'summary', 'path' => ['no_reports_subject'],           'type' => 'string',  'default' => 'DMARC Report - No Data Available for {period} ({start_date} to {end_date})'],
         'summary_send_no_reports_notification' => ['section' => 'summary', 'path' => ['send_no_reports_notification'], 'type' => 'boolean', 'default' => true],
 
-        // Retention & mailbox cleanup — backend $cleaner
-        'retention_days'         => ['section' => 'cleaner', 'path' => ['retention_days'],          'type' => 'integer', 'default' => 90],
-        'cleaner_mailbox_days_old' => ['section' => 'cleaner', 'path' => ['mailboxes', 'days_old'], 'type' => 'integer', 'default' => 30],
+        // Retention & mailbox cleanup — backend $cleaner. Two independent
+        // policies: report_retention_days prunes the database report
+        // history (0 = keep forever, the default); mailbox_retention_days
+        // prunes processed report emails from the mailbox.
+        'report_retention_days'  => ['section' => 'cleaner', 'path' => ['report_retention_days'],   'type' => 'integer', 'default' => 0],
+        'mailbox_retention_days' => ['section' => 'cleaner', 'path' => ['mailboxes', 'days_old'], 'type' => 'integer', 'default' => 14],
         'cleaner_mailbox_failed'   => ['section' => 'cleaner', 'path' => ['mailboxes', 'failed'],   'type' => 'string',  'default' => 'none'],
 
         // Cloudflare Turnstile — admin login
@@ -137,9 +140,9 @@ function dmarc_section_defaults() {
             'app_url' => '',
         ],
         'cleaner' => [
-            'retention_days' => 90,
+            'report_retention_days' => 0,
             'mailboxes' => [
-                'days_old' => 30,
+                'days_old' => 14,
                 'done' => 'seen', // config-shape value; the done-folder rule is fixed in code
                 'failed' => 'none',
             ],

@@ -77,8 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'summary_subject' => ['value' => trim($_POST['summary_subject'] ?? ''), 'type' => 'string'],
                 'summary_no_reports_subject' => ['value' => trim($_POST['summary_no_reports_subject'] ?? ''), 'type' => 'string'],
                 'summary_send_no_reports_notification' => ['value' => isset($_POST['summary_send_no_reports_notification']) ? 1 : 0, 'type' => 'boolean'],
-                'retention_days' => ['value' => intval($_POST['retention_days'] ?? 90), 'type' => 'integer'],
-                'cleaner_mailbox_days_old' => ['value' => intval($_POST['cleaner_mailbox_days_old'] ?? 30), 'type' => 'integer'],
+                'report_retention_days' => ['value' => intval($_POST['report_retention_days'] ?? 0), 'type' => 'integer'],
+                'mailbox_retention_days' => ['value' => intval($_POST['mailbox_retention_days'] ?? 14), 'type' => 'integer'],
                 'cleaner_mailbox_failed' => ['value' => trim($_POST['cleaner_mailbox_failed'] ?? 'none'), 'type' => 'string'],
                 'geoip_download_base' => ['value' => rtrim(trim($_POST['geoip_download_base'] ?? ''), '/'), 'type' => 'string'],
                 'turnstile_enabled' => ['value' => isset($_POST['turnstile_enabled']) ? 1 : 0, 'type' => 'boolean'],
@@ -158,11 +158,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 throw new Exception('Summary email subjects are required.');
             }
 
-            if ($settings_to_update['retention_days']['value'] < 1 || $settings_to_update['retention_days']['value'] > 3650) {
-                throw new Exception('Retention must be between 1 and 3650 days.');
+            if ($settings_to_update['report_retention_days']['value'] < 0 || $settings_to_update['report_retention_days']['value'] > 3650) {
+                throw new Exception('Report retention must be 0 (keep all history forever) or between 1 and 3650 days.');
             }
 
-            if ($settings_to_update['cleaner_mailbox_days_old']['value'] < 0 || $settings_to_update['cleaner_mailbox_days_old']['value'] > 3650) {
+            if ($settings_to_update['mailbox_retention_days']['value'] < 0 || $settings_to_update['mailbox_retention_days']['value'] > 3650) {
                 throw new Exception('Mailbox cleanup age must be between 0 and 3650 days.');
             }
 
@@ -246,12 +246,12 @@ if ($settings_result) {
 // Default values if settings don't exist
 $defaults = [
     'site_name' => 'DMARCConsole Admin',
-    'admin_email' => 'admin@example.com',
+    'admin_email' => 'admin@spoofmon.com',
     'dmarc_report_email' => '',
     'session_timeout' => 14400, // 4 hours
     'items_per_page' => 25,
     'enable_email_notifications' => true,
-    'global_notification_email' => 'admin@example.com',
+    'global_notification_email' => 'admin@spoofmon.com',
     'notifications_system_errors' => true,
     'notifications_security_events' => true,
     'notifications_daily_summaries' => false,
@@ -279,8 +279,8 @@ $defaults = [
     'summary_subject' => 'DMARCConsole Report - {period} ({start_date} to {end_date})',
     'summary_no_reports_subject' => 'DMARC Report - No Data Available for {period} ({start_date} to {end_date})',
     'summary_send_no_reports_notification' => true,
-    'retention_days' => 90,
-    'cleaner_mailbox_days_old' => 30,
+    'report_retention_days' => 0,
+    'mailbox_retention_days' => 14,
     'cleaner_mailbox_failed' => 'none',
     'geoip_download_base' => 'https://github.com/P3TERX/GeoLite.mmdb/raw/download',
     'turnstile_enabled' => false,
@@ -670,18 +670,18 @@ include '../inc/header.php';
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="retention_days" class="form-label">Report Retention (days)</label>
-                                <input type="number" class="form-control" id="retention_days" name="retention_days"
-                                       value="<?php echo $settings['retention_days']; ?>" min="1" max="3650" required>
-                                <div class="form-text">How long aggregate, TLS-RPT and forensic reports are kept.</div>
+                                <label for="report_retention_days" class="form-label">Report Retention (database)</label>
+                                <input type="number" class="form-control" id="report_retention_days" name="report_retention_days"
+                                       value="<?php echo $settings['report_retention_days']; ?>" min="0" max="3650" required>
+                                <div class="form-text">Days to keep aggregate, TLS-RPT and forensic reports in the database. 0 = keep all history forever.</div>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
-                                <label for="cleaner_mailbox_days_old" class="form-label">Mailbox Cleanup Age (days)</label>
-                                <input type="number" class="form-control" id="cleaner_mailbox_days_old" name="cleaner_mailbox_days_old"
-                                       value="<?php echo $settings['cleaner_mailbox_days_old']; ?>" min="0" max="3650" required>
-                                <div class="form-text">Processed mailbox messages older than this are deleted by the cleanup job.</div>
+                                <label for="mailbox_retention_days" class="form-label">Mailbox Cleanup (processed emails)</label>
+                                <input type="number" class="form-control" id="mailbox_retention_days" name="mailbox_retention_days"
+                                       value="<?php echo $settings['mailbox_retention_days']; ?>" min="0" max="3650" required>
+                                <div class="form-text">Days to keep processed report emails in the mailbox; older ones are deleted by the cleanup job. Does not affect database history.</div>
                             </div>
                         </div>
                     </div>
