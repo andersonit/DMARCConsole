@@ -32,6 +32,38 @@ appendix at the end of the guide.
 | Report mailbox | A dedicated IMAP mailbox that receives your domains' DMARC reports |
 | Scheduler | cron, for the backend jobs in step 6 |
 | Outbound network | SMTP for summary/notification mail; HTTPS for the GeoIP database downloads and — only if you enable it — Cloudflare Turnstile verification |
+
+### Installing the requirements on a fresh server
+
+On a new Debian/Ubuntu server, one `apt-get` command installs everything
+in the table above — nginx is the web server this guide configures:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y nginx mariadb-server php-fpm php-mysql php-imap \
+    php-mbstring php-xml php-zip composer git unzip
+```
+
+The package names map onto the extension list: `php-mysql` provides
+`mysqli` and `pdo_mysql`, and `json` needs no package — it is built into
+PHP itself. On Debian/Ubuntu the installs also enable and start the
+MariaDB, PHP-FPM, and nginx services; the PHP-FPM service is named after
+its version (for example `php8.3-fpm`).
+
+On a RHEL-family server (Rocky, AlmaLinux, RHEL) the equivalent is:
+
+```bash
+sudo dnf install -y nginx mariadb-server php php-fpm php-mysqlnd \
+    php-imap php-mbstring php-xml php-zip composer git unzip
+sudo systemctl enable --now nginx mariadb php-fpm
+```
+
+(`yum` works in place of `dnf` on older releases. If `php-imap` is not
+found, enable the EPEL repository first: `sudo dnf install epel-release`.)
+
+Nothing here has to be taken on faith: the web installer in step 5 checks
+the PHP version and every extension before it does anything else, and
+stops with an explanation if one is missing.
 ## 1. Get the code
 
 The source is on GitHub:
