@@ -7,20 +7,5 @@
 /backend/GeoLite2-City.mmdb
 /backend/GeoLite2-ASN.mmdb
 /.vscode/
-/docs/
 /admin/inc/config.php
-
-# --- added for public release: never track databases, secrets, or editor state
-*.mmdb
-*.mmdb.*
-.env
-.env.*
-*.swp
-*.swo
-*~
-*.pem
-*.key
-*.log
-*credential*
-*secret*
-config/conf copy.php
+/site/
