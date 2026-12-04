@@ -39,3 +39,4 @@ nav:
   - Interpreting Reports: interpreting-reports.md
   - Upgrading: upgrading.md
   - Docker Installation: docker.md
+  - API Reference: api.md

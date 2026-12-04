@@ -38,6 +38,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             throw new Exception('Invalid security token. Please try again.');
         }
 
+        if ($_POST['action'] === 'create_api_token') {
+            if (!hasAdminPermission('manage_admin_users')) {
+                throw new Exception('Only super administrators can manage API tokens.');
+            }
+            $token_name = trim($_POST['token_name'] ?? '');
+            if ($token_name === '' || strlen($token_name) > 100) {
+                throw new Exception('Give the token a name (up to 100 characters).');
+            }
+            $plain_token = 'dmc_' . bin2hex(random_bytes(20));
+            $stmt = $conn->prepare('INSERT INTO api_tokens (name, token_hash, created_at) VALUES (?, ?, NOW())');
+            $hash = hash('sha256', $plain_token);
+            $stmt->bind_param('ss', $token_name, $hash);
+            $stmt->execute();
+            $stmt->close();
+            $_SESSION['new_api_token'] = $plain_token;
+            $message = 'API token created. Copy it now — it will not be shown again.';
+            $message_type = 'success';
+        }
+
+        if ($_POST['action'] === 'revoke_api_token') {
+            if (!hasAdminPermission('manage_admin_users')) {
+                throw new Exception('Only super administrators can manage API tokens.');
+            }
+            $stmt = $conn->prepare('UPDATE api_tokens SET is_active = 0 WHERE id = ?');
+            $token_id = intval($_POST['token_id'] ?? 0);
+            $stmt->bind_param('i', $token_id);
+            $stmt->execute();
+            $stmt->close();
+            $message = 'API token revoked.';
+            $message_type = 'success';
+        }
+
         if ($_POST['action'] === 'update_settings') {
             $settings_to_update = [
                 'site_name' => ['value' => trim($_POST['site_name'] ?? ''), 'type' => 'string'],
@@ -246,6 +278,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 }
 
 // Get current settings
+// API tokens (super_admin only — the same gate as user management)
+$api_tokens = [];
+$can_manage_tokens = hasAdminPermission('manage_admin_users');
+if ($can_manage_tokens) {
+    $api_tokens = $conn->query('SELECT id, name, created_at, last_used_at, is_active FROM api_tokens ORDER BY created_at DESC')->fetch_all(MYSQLI_ASSOC);
+}
+
 $settings = [];
 $settings_query = "SELECT setting_key, setting_value, setting_type FROM admin_settings";
 $settings_result = $conn->query($settings_query);
@@ -351,6 +390,15 @@ include '../inc/header.php';
     </div>
 <?php endif; ?>
 </div>
+
+<?php if (!empty($_SESSION['new_api_token'])): ?>
+    <div class="alert alert-warning" role="alert">
+        <strong>Your new API token:</strong>
+        <code class="user-select-all"><?php echo htmlspecialchars($_SESSION['new_api_token']); ?></code><br>
+        <small>Store it somewhere safe — this is the only time it is shown. Anyone with this token can read report data and add domains and recipients.</small>
+    </div>
+    <?php unset($_SESSION['new_api_token']); ?>
+<?php endif; ?>
 
 <div class="container-fluid">
     <div class="row">
@@ -903,8 +951,70 @@ include '../inc/header.php';
                 </button>
             </div>
             </form>
+
+            <?php if ($can_manage_tokens): ?>
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-key me-2"></i>API Tokens
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted">
+                        Tokens authenticate scripts against the
+                        <a href="https://dmarcconsole.com/docs/api/" target="_blank" rel="noopener">public API</a>
+                        (report data, statistics, adding domains and recipients). Treat a token like a
+                        password: it is stored only as a hash and shown once, at creation.
+                    </p>
+                    <?php if ($api_tokens): ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr><th>Name</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($api_tokens as $t): ?>
+                                <tr>
+                                    <td><?php echo htmlspecialchars($t['name']); ?></td>
+                                    <td><?php echo htmlspecialchars($t['created_at']); ?></td>
+                                    <td><?php echo htmlspecialchars($t['last_used_at'] ?? 'Never'); ?></td>
+                                    <td><?php echo $t['is_active'] ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Revoked</span>'; ?></td>
+                                    <td class="text-end">
+                                        <?php if ($t['is_active']): ?>
+                                        <form method="POST" class="d-inline" onsubmit="return confirm('Revoke this token? Scripts using it stop working immediately.');">
+                                            <input type="hidden" name="action" value="revoke_api_token">
+                                            <input type="hidden" name="token_id" value="<?php echo intval($t['id']); ?>">
+                                            <?php echo csrfTokenField(); ?>
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Revoke</button>
+                                        </form>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php else: ?>
+                    <p class="text-muted">No API tokens yet.</p>
+                    <?php endif; ?>
+                    <form method="POST" class="row g-2 align-items-end">
+                        <input type="hidden" name="action" value="create_api_token">
+                        <?php echo csrfTokenField(); ?>
+                        <div class="col-md-8">
+                            <label for="token_name" class="form-label">New token name</label>
+                            <input type="text" class="form-control" id="token_name" name="token_name" maxlength="100" placeholder="e.g. Grafana dashboard" required>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-plus-lg me-1"></i>Create token
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
-        
+
         <div class="col-lg-4">
             <!-- System Information -->
             <div class="card mb-4">

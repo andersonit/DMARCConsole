@@ -131,7 +131,9 @@ name, logo, public URL), the report mailbox (IMAP), outgoing mail
 (SMTP), summary scheduling, retention, login security (Cloudflare
 Turnstile), and white-label branding. The
 [Configuration](configuration.md) reference documents each setting,
-its default, and how environment variables override it.
+its default, and how environment variables override it. The
+**API Tokens** card at the bottom (super administrators only) manages
+access to the [API](api.md).
 
 ![Settings](images/settings.png)
 
