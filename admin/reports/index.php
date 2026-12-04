@@ -127,10 +127,23 @@ $stmt->bind_param($param_types, ...$params);
 $stmt->execute();
 $reports = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-// Get total count for pagination
-$count_query = str_replace('SELECT r.id,', 'SELECT COUNT(DISTINCT r.id) as total', $reports_query);
-$count_query = preg_replace('/LIMIT \? OFFSET \?$/', '', $count_query);
-$count_query = preg_replace('/ORDER BY [^H]*/', '', $count_query);
+// Get total count for pagination (dedicated query — the previous string
+// surgery on $reports_query never matched its multi-line SELECT, so the
+// count silently came back 0 and pagination never rendered)
+$count_query = "
+    SELECT COUNT(*) as total FROM (
+        SELECT r.id
+        FROM dmarc_reports r
+        JOIN dmarc_domains dd ON r.domain_id = dd.id
+        LEFT JOIN dmarc_rptrecords rr ON r.id = rr.report_id
+        {$where_clause}
+        GROUP BY r.id" . ($failures_only ? "
+        HAVING COALESCE(SUM(CASE
+            WHEN (rr.dkim_align = 0 AND rr.spf_align = 0)
+            THEN rr.rcount
+            ELSE 0
+        END), 0) > 0" : "") . "
+    ) as counted";
 
 // Remove the last 2 parameters (limit and offset) for count query
 $count_params = array_slice($params, 0, -2);
