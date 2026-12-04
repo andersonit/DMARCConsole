@@ -185,10 +185,10 @@ include '../inc/header.php';
                         </small>
                     </div>
                     <div class="d-flex gap-2">
-                        <button id="refreshBtn" class="btn btn-outline-secondary btn-sm">
+                        <button id="refreshBtn" class="btn btn-outline-light btn-sm">
                             <i class="bi bi-arrow-clockwise"></i> Refresh
                         </button>
-                        <button id="downloadBtn" class="btn btn-outline-primary btn-sm">
+                        <button id="downloadBtn" class="btn btn-outline-light btn-sm">
                             <i class="bi bi-download"></i> Download
                         </button>
                     </div>

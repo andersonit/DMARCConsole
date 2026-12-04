@@ -332,10 +332,10 @@ include __DIR__ . '/../inc/header.php';
                 <span class="badge bg-secondary"><?php echo number_format($total_reports); ?></span>
             </h5>
             <div class="btn-group btn-group-sm" role="group">
-                <button type="button" class="btn btn-outline-secondary" onclick="markAllAsRead()">
+                <button type="button" class="btn btn-outline-light" onclick="markAllAsRead()">
                     <i class="bi bi-check2-all me-1"></i>Mark All Read
                 </button>
-                <button type="button" class="btn btn-outline-primary" onclick="exportReports()">
+                <button type="button" class="btn btn-outline-light" onclick="exportReports()">
                     <i class="bi bi-download me-1"></i>Export
                 </button>
             </div>
