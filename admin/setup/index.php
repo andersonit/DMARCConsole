@@ -728,6 +728,22 @@ if ($step === 6) {
         $finishSummary['admin_count'] = $res ? (int)$res->fetch_assoc()['c'] : 0;
         $conn->close();
     }
+    $installRoot = dirname(__DIR__, 2);
+    $cronOwner = 'the user who owns this installation';
+    if (function_exists('posix_getpwuid')) {
+        $ownerInfo = @posix_getpwuid(@fileowner($installRoot));
+        if ($ownerInfo && !empty($ownerInfo['name'])) {
+            $cronOwner = $ownerInfo['name'];
+        }
+    }
+    $finishSummary['cron_owner'] = $cronOwner;
+    $finishSummary['cron_lines'] = implode("\n", [
+        '*/30 * * * * cd ' . $installRoot . '/backend && php fetch_reports.php >> ' . $installRoot . '/logs/fetch_reports.log 2>&1',
+        '0 8 * * * cd ' . $installRoot . '/backend && php summary_report.php --all --period=last1day --frequency=daily >> ' . $installRoot . '/logs/summary_reports.log 2>&1',
+        '0 8 * * 1 cd ' . $installRoot . '/backend && php summary_report.php --all --period=last7days --frequency=weekly >> ' . $installRoot . '/logs/summary_reports.log 2>&1',
+        '0 2 * * * cd ' . $installRoot . '/backend && php cleanup_reports.php >> ' . $installRoot . '/logs/cleanup_reports.log 2>&1',
+        '0 3 * * * cd ' . $installRoot . ' && php backend/update_geoip_databases.php --quiet >> ' . $installRoot . '/logs/geoip_update.log 2>&1',
+    ]);
     @file_put_contents(SETUP_LOCK_FILE, "DMARCConsole installed via the web setup wizard on " . gmdate('Y-m-d H:i:s') . " UTC\n");
     $_SESSION = [];
     if (ini_get('session.use_cookies')) {
@@ -1013,6 +1029,17 @@ $stepNames = [1 => 'Requirements', 2 => 'Database', 3 => 'Administrator', 4 => '
                 <tr><th>GeoIP databases</th><td><?php echo $finishSummary['geoip'] === 'downloaded' ? 'Downloaded' : ($finishSummary['geoip'] === 'skipped' ? 'Skipped — the nightly cron job will fetch them' : 'Not downloaded — run backend/update_geoip_databases.php'); ?></td></tr>
             </tbody>
         </table>
+        <div class="alert alert-warning" role="alert">
+            <strong>One manual step remains — DMARCConsole will not work without it.</strong>
+            The installer cannot schedule background jobs. The five cron entries below are what fetch
+            your DMARC reports, send the summaries, clean up, and keep the GeoIP databases current —
+            until they are installed, none of that happens.
+        </div>
+        <p>Log in as <code><?php echo e($finishSummary['cron_owner']); ?></code> — the user who owns this
+        installation, whose crontab the jobs belong in — run <code>crontab -e</code>, and paste these five lines:</p>
+        <pre class="bg-light border rounded p-3 small"><?php echo e($finishSummary['cron_lines']); ?></pre>
+        <p class="small text-muted">The times are UTC. The same entries, with the reasoning and an
+        <code>/etc/cron.d</code> alternative, are in step 7 of the installation guide.</p>
         <div class="alert alert-info" role="alert">
             <strong>The setup wizard is now locked.</strong> This page refuses all further visits.
             As belt-and-braces you may delete the <code>admin/setup/</code> directory — the panel does not need it to run.
@@ -1022,7 +1049,7 @@ $stepNames = [1 => 'Requirements', 2 => 'Database', 3 => 'Administrator', 4 => '
             <li>Sign in at the <a href="../login.php">admin login</a> with the account you just created.</li>
             <li><strong>Enable MFA</strong> on the account (Profile → enable MFA) and store the backup codes safely.</li>
             <li>Add your first domain under <strong>Domains</strong> and publish its DMARC record pointing at your report address.</li>
-            <li>Install the backend cron jobs (see the installation guide) so reports are fetched and summaries sent.</li>
+            <li>Install the cron jobs above — without them, no reports are fetched and no summaries are sent.</li>
         </ol>
         <a class="btn btn-primary" href="../login.php"><i class="bi bi-box-arrow-in-right me-1"></i>Go to the login page</a>
 <?php endif; ?>

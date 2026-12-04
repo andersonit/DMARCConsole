@@ -208,7 +208,11 @@ The installer is a six-stage wizard:
    and let the cron job fetch them. A failed download warns but never
    blocks the install.
 6. **Finish.** A summary of what was configured, and a link to the
-   sign-in page. Sign in and enable MFA on the new account before doing
+   sign-in page. The finish page also lists the five cron entries from
+   step 7 with your real install path filled in, under a warning that
+   they must be pasted into a crontab by hand — the installer cannot
+   schedule jobs itself, and nothing is fetched or sent until they are
+   in place. Sign in and enable MFA on the new account before doing
    anything else (step 8).
 
 !!! note "The installer locks itself"
