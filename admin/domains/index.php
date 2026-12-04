@@ -4,6 +4,20 @@
  */
 
 require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/dns_check_functions.php';
+
+// Compact Pass/Fail pill for one DNS check column on the domains list.
+// null = that check has never run for this domain.
+function dnsStatusPill($status): string
+{
+    if ($status === null) {
+        return '<span class="badge bg-secondary">Not checked</span>';
+    }
+    return $status
+        ? '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Pass</span>'
+        : '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Fail</span>';
+}
+
 
 // Check permissions
 requireAdminLogin();
@@ -62,8 +76,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_action']) && iss
                         break;
                         
                     case 'dns_check':
-                        // Here you would trigger DNS checks for selected domains
-                        $success_message = "DNS check queued for " . count($selected_domains) . " domain(s).";
+                        // Run the shared checker for each selected domain
+                        $report_address = getDmarcReportAddress($conn);
+                        $fqdn_stmt = $conn->prepare("SELECT fqdn FROM dmarc_domains WHERE id = ?");
+                        foreach ($selected_domains as $did) {
+                            $fqdn_stmt->bind_param("i", $did);
+                            $fqdn_stmt->execute();
+                            $fqdn_row = $fqdn_stmt->get_result()->fetch_assoc();
+                            if ($fqdn_row) {
+                                runDomainDnsCheck($conn, $did, $fqdn_row['fqdn'], $report_address);
+                                $success_count++;
+                            }
+                        }
+                        $fqdn_stmt->close();
+                        $success_message = "DNS check completed for " . $success_count . " domain(s).";
                         
                         logAdminActivity(
                             getCurrentAdmin()['id'],
@@ -174,7 +200,7 @@ $total_pages = ceil($total_domains / $per_page);
 // Get domains
 $query = "
     SELECT d.*,
-           dns.dns_status, dns.dns_last_checked, dns.spf_status, dns.dkim_status, dns.dmarc_status,
+           dns.dns_status, dns.dns_last_checked, dns.spf_status, dns.dkim_status, dns.dmarc_status, dns.tlsrpt_status, dns.mtasts_status,
            dns.spf_rec, dns.dkim_rec, dns.dmarc_rec,
            (SELECT COUNT(*) FROM dmarc_reports WHERE domain_id = d.id AND DATE(loaded_time) >= DATE_SUB(CURDATE(), INTERVAL 30 DAY)) as reports_30_days
     FROM dmarc_domains d
@@ -366,7 +392,7 @@ include __DIR__ . '/../inc/header.php';
                         <option value="delete">Delete</option>
                     <?php endif; ?>
                 </select>
-                <button type="submit" class="btn btn-sm btn-outline-primary" onclick="return confirmBulkAction()">
+                <button type="submit" class="btn btn-sm btn-outline-light" onclick="return confirmBulkAction()">
                     Apply
                 </button>
             </form>
@@ -394,7 +420,11 @@ include __DIR__ . '/../inc/header.php';
                             </th>
                             <th>Domain</th>
                             <th>Status</th>
-                            <th>DNS Status</th>
+                            <th class="text-center">SPF</th>
+                            <th class="text-center">DKIM</th>
+                            <th class="text-center">DMARC</th>
+                            <th class="text-center">TLS-RPT</th>
+                            <th class="text-center">MTA-STS</th>
                             <th>Reports (30d)</th>
                             <th>Last Check</th>
                             <th width="120">Actions</th>
@@ -419,18 +449,11 @@ include __DIR__ . '/../inc/header.php';
                                 <td>
                                     <?php echo getStatusBadge($domain['active']); ?>
                                 </td>
-                                <td>
-                                    <div class="d-flex flex-column gap-1">
-                                        <?php
-                                        $spf_class = $domain['spf_status'] ? 'bg-success' : 'bg-danger';
-                                        $dkim_class = $domain['dkim_status'] ? 'bg-success' : 'bg-danger';
-                                        $dmarc_class = $domain['dmarc_status'] ? 'bg-success' : 'bg-danger';
-                                        ?>
-                                        <span class="badge <?php echo $spf_class; ?> badge-sm">SPF</span>
-                                        <span class="badge <?php echo $dkim_class; ?> badge-sm">DKIM</span>
-                                        <span class="badge <?php echo $dmarc_class; ?> badge-sm">DMARC</span>
-                                    </div>
-                                </td>
+                                <td class="text-center"><?php echo dnsStatusPill($domain['spf_status']); ?></td>
+                                <td class="text-center"><?php echo dnsStatusPill($domain['dkim_status']); ?></td>
+                                <td class="text-center"><?php echo dnsStatusPill($domain['dmarc_status']); ?></td>
+                                <td class="text-center"><?php echo dnsStatusPill($domain['tlsrpt_status']); ?></td>
+                                <td class="text-center"><?php echo dnsStatusPill($domain['mtasts_status']); ?></td>
                                 <td>
                                     <span class="badge bg-info"><?php echo number_format($domain['reports_30_days']); ?></span>
                                 </td>
@@ -456,7 +479,7 @@ include __DIR__ . '/../inc/header.php';
                                         </a>
                                         
                                         <?php if ($domain['reports_30_days'] > 0): ?>
-                                        <a href="/domains/reports.php?id=<?php echo $domain['id']; ?>"
+                                        <a href="/reports/index.php?domain=<?php echo urlencode($domain['fqdn']); ?>"
                                            class="btn btn-outline-primary" title="View Reports">
                                             <i class="bi bi-file-text"></i>
                                         </a>
