@@ -81,18 +81,24 @@ function getRecentReports($limit = 8) {
  * Executes backend/summary_report.php with --all and an optional custom
  * date range / frequency filter. Returns the script output.
  */
-function sendSummaryReportNow($start_date = null, $end_date = null, $frequency = null) {
+function sendSummaryReportNow($start_date = null, $end_date = null, $frequency = null, $recipient_ids = null, $domain_ids = null) {
     $script = realpath(__DIR__ . '/../../backend/summary_report.php');
     if (!$script) {
         return ['success' => false, 'output' => 'Summary report script not found.'];
     }
-    
+
     $cmd = 'php ' . escapeshellarg($script) . ' --all';
     if ($start_date && $end_date) {
         $cmd .= ' --start-date=' . escapeshellarg($start_date) . ' --end-date=' . escapeshellarg($end_date);
     }
     if ($frequency && in_array($frequency, ['daily', 'weekly'])) {
         $cmd .= ' --frequency=' . escapeshellarg($frequency);
+    }
+    if (is_array($recipient_ids) && $recipient_ids) {
+        $cmd .= ' --recipients=' . escapeshellarg(implode(',', array_map('intval', $recipient_ids)));
+    }
+    if (is_array($domain_ids) && $domain_ids) {
+        $cmd .= ' --domains=' . escapeshellarg(implode(',', array_map('intval', $domain_ids)));
     }
     $cmd .= ' 2>&1';
     

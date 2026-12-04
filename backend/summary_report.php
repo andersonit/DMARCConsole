@@ -52,6 +52,8 @@ class DmarcSummaryReporter {
     private $period = 'lastweek';
     private $sendToAll = false;
     private $frequencyFilter = null; // 'daily' or 'weekly' to filter recipients
+    private $recipientFilter = null; // null = all recipients; otherwise an array of dmarc_recipients ids (manual sends)
+    private $domainFilter = null; // null = all domains; otherwise an array of dmarc_domains ids (manual sends)
     private $logFile;
     private $customStartDate = null; // Custom start date (YYYY-MM-DD format)
     private $customEndDate = null;   // Custom end date (YYYY-MM-DD format)
@@ -62,7 +64,7 @@ class DmarcSummaryReporter {
     private $rdnsCache = [];             // Phase 3.0: ip => hostname (sources repeat across domains)
     private $asnCache = [];              // Phase 3.0: ip => getASNInfo() result array
     
-    public function __construct($period = 'lastweek', $sendToAll = false, $frequencyFilter = null, $startDate = null, $endDate = null) {
+    public function __construct($period = 'lastweek', $sendToAll = false, $frequencyFilter = null, $startDate = null, $endDate = null, $recipientFilter = null, $domainFilter = null) {
         global $logging, $debug;
         
         // Use debug setting from configuration
@@ -70,6 +72,8 @@ class DmarcSummaryReporter {
         $this->period = $period;
         $this->sendToAll = $sendToAll;
         $this->frequencyFilter = $frequencyFilter;
+        $this->recipientFilter = $recipientFilter;
+        $this->domainFilter = $domainFilter;
         $this->customStartDate = $startDate;
         $this->customEndDate = $endDate;
         
@@ -203,10 +207,17 @@ class DmarcSummaryReporter {
         // and never read or move the watermark.
         $this->dailyWatermarkMode = ($this->period === 'last1day'
             && $this->frequencyFilter === 'daily'
-            && !$this->customStartDate && !$this->customEndDate);
+            && !$this->customStartDate && !$this->customEndDate
+            && !$this->recipientFilter && !$this->domainFilter);
         
         // Get all active domains for this instance
         $domains = $this->getInstanceDomains();
+        if ($this->domainFilter) {
+            $domains = array_values(array_filter($domains, function ($d) {
+                return in_array(intval($d['id']), $this->domainFilter, true);
+            }));
+            $this->log("Domain filter applied: " . count($domains) . " domain(s) selected");
+        }
         if (empty($domains)) {
             $this->log("No active domains found - nothing to report");
             return;
@@ -350,16 +361,25 @@ class DmarcSummaryReporter {
             WHERE enabled = 1 AND verified = 1
         ";
         
-        if ($frequencyFilter) {
+        $bindTypes = '';
+        $bindValues = [];
+        if ($this->recipientFilter) {
+            $placeholders = implode(',', array_fill(0, count($this->recipientFilter), '?'));
+            $sql .= " AND id IN ($placeholders)";
+            $bindTypes .= str_repeat('i', count($this->recipientFilter));
+            $bindValues = array_merge($bindValues, $this->recipientFilter);
+        } elseif ($frequencyFilter) {
             $sql .= " AND report_frequency = ?";
+            $bindTypes .= 's';
+            $bindValues[] = $frequencyFilter;
         }
-        
+
         $sql .= " ORDER BY email";
-        
+
         $stmt = $this->db->prepare($sql);
-        
-        if ($frequencyFilter) {
-            $stmt->bind_param("s", $frequencyFilter);
+
+        if ($bindTypes !== '') {
+            $stmt->bind_param($bindTypes, ...$bindValues);
         }
         
         $stmt->execute();
@@ -1680,6 +1700,24 @@ class DmarcSummaryReporter {
 $period = 'lastweek';
 $sendToAll = false;
 $frequencyFilter = null;
+$recipientFilter = null;
+$domainFilter = null;
+
+// Parse a comma-separated id list option (e.g. --recipients=1,4,11).
+function parseIdList($raw, $option) {
+    $ids = [];
+    foreach (explode(',', $raw) as $part) {
+        $part = trim($part);
+        if ($part !== '' && ctype_digit($part) && intval($part) > 0) {
+            $ids[] = intval($part);
+        }
+    }
+    if (empty($ids)) {
+        echo "Error: Invalid $option value. Use a comma-separated list of numeric ids.\n";
+        exit(1);
+    }
+    return array_values(array_unique($ids));
+}
 $startDate = null;
 $endDate = null;
 
@@ -1692,6 +1730,10 @@ for ($i = 1; $i < $argc; $i++) {
         $startDate = substr($argv[$i], 13);
     } elseif (strpos($argv[$i], '--end-date=') === 0) {
         $endDate = substr($argv[$i], 11);
+    } elseif (strpos($argv[$i], '--recipients=') === 0) {
+        $recipientFilter = parseIdList(substr($argv[$i], 13), '--recipients');
+    } elseif (strpos($argv[$i], '--domains=') === 0) {
+        $domainFilter = parseIdList(substr($argv[$i], 10), '--domains');
     } elseif (strpos($argv[$i], '--frequency=') === 0) {
         $frequencyFilter = substr($argv[$i], 12);
         // Validate frequency filter
@@ -1732,6 +1774,12 @@ if ($startDate && $endDate) {
     $period = 'custom';
 }
 
+// Validate that the id filters are only used with --all
+if (($recipientFilter || $domainFilter) && !$sendToAll) {
+    echo "Error: --recipients and --domains can only be used with --all option.\n";
+    exit(1);
+}
+
 // Validate that frequency filter is only used with --all
 if ($frequencyFilter && !$sendToAll) {
     echo "Error: --frequency can only be used with --all option.\n";
@@ -1740,7 +1788,7 @@ if ($frequencyFilter && !$sendToAll) {
 
 // Run the reporter
 try {
-    $reporter = new DmarcSummaryReporter($period, $sendToAll, $frequencyFilter, $startDate, $endDate);
+    $reporter = new DmarcSummaryReporter($period, $sendToAll, $frequencyFilter, $startDate, $endDate, $recipientFilter, $domainFilter);
     $reporter->run();
 } catch (Exception $e) {
     echo "Fatal error: " . $e->getMessage() . "\n";
