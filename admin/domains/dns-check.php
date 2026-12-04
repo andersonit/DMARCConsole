@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/dns_check_functions.php';
 
 // Check permissions
 requireAdminLogin();
@@ -41,288 +42,11 @@ $just_created = !empty($_GET['created']);
 // the global 'dmarc_report_email' setting (Settings page), NOT the IMAP
 // mailbox in config/conf.php — the mailbox is plumbing, this is policy,
 // and the two are independent. Phase 3.2.
-$report_address = '';
-$stmt = $conn->prepare("SELECT setting_value FROM admin_settings WHERE setting_key = 'dmarc_report_email'");
-$stmt->execute();
-$setting_row = $stmt->get_result()->fetch_assoc();
-$stmt->close();
-if ($setting_row && !empty($setting_row['setting_value'])) {
-    $report_address = trim($setting_row['setting_value']);
-}
+$report_address = getDmarcReportAddress($conn);
 
-// ---- Checker functions (ported from public/dns-checker.php) ----
-function getSpfRecord(string $domain): ?string
-{
-    $records = dns_get_record($domain, DNS_TXT);
-    if ($records === false || empty($records)) {
-        return null;
-    }
-    foreach ($records as $record) {
-        if (isset($record['txt']) && str_starts_with(trim($record['txt']), 'v=spf1')) {
-            return trim($record['txt']);
-        }
-    }
-    return null;
-}
 
-function getDkimRecords(string $domain, string $preferredSelector = 'default'): array
-{
-    $foundRecords = [];
-    $searchedSelectors = [];
-    $common_selectors = [
-        'default', 'smarthost', 'selector1', 'selector2', 'selector3',
-        'google', 'k1', 'k2', 'k3', 'mail', 'dkim', 's1', 's2',
-        'key1', 'key2', 'primary', 'secondary',
-        'mailgun', 'sendgrid', 'ses', 'mandrill', 'postmark',
-        'office365', 'o365', 'outlook', 'gsuite', 'gmail'
-    ];
-    if (!in_array($preferredSelector, $common_selectors)) {
-        array_unshift($common_selectors, $preferredSelector);
-    } else {
-        $common_selectors = array_diff($common_selectors, [$preferredSelector]);
-        array_unshift($common_selectors, $preferredSelector);
-    }
-    foreach ($common_selectors as $selector) {
-        $dkimDomain = "{$selector}._domainkey." . $domain;
-        $records = dns_get_record($dkimDomain, DNS_TXT);
-        $searchedSelectors[] = $selector;
-        if ($records !== false && !empty($records)) {
-            foreach ($records as $record) {
-                if (isset($record['txt']) && str_contains($record['txt'], 'v=DKIM1')) {
-                    $foundRecords[] = [
-                        'selector' => $selector,
-                        'record' => trim($record['txt']),
-                        'domain' => $dkimDomain
-                    ];
-                    break;
-                }
-            }
-        }
-    }
-    return [
-        'records' => $foundRecords,
-        'searched_selectors' => $searchedSelectors,
-        'primary' => !empty($foundRecords) ? $foundRecords[0] : null
-    ];
-}
-
-function getDmarcRecord(string $domain): ?string
-{
-    $records = dns_get_record("_dmarc." . $domain, DNS_TXT);
-    if ($records === false || empty($records)) {
-        return null;
-    }
-    foreach ($records as $record) {
-        if (isset($record['txt']) && str_starts_with(trim($record['txt']), 'v=DMARC1')) {
-            return trim($record['txt']);
-        }
-    }
-    return null;
-}
-
-// Parse a DMARC record into an ordered tag => value map (first occurrence
-// of a tag wins, per RFC 7489). Tag names are lowercased.
-function parseDmarcTags(string $record): array
-{
-    $tags = [];
-    foreach (explode(';', $record) as $part) {
-        $part = trim($part);
-        if ($part === '' || !str_contains($part, '=')) {
-            continue;
-        }
-        [$name, $value] = explode('=', $part, 2);
-        $name = strtolower(trim($name));
-        if (!isset($tags[$name])) {
-            $tags[$name] = trim($value);
-        }
-    }
-    return $tags;
-}
-
-// Extract the bare email addresses from a rua/ruf value (a comma-separated
-// list of mailto: URIs, each with an optional !size suffix).
-function dmarcReportAddresses(string $value): array
-{
-    $addrs = [];
-    foreach (explode(',', $value) as $uri) {
-        $uri = trim($uri);
-        if (stripos($uri, 'mailto:') === 0) {
-            $uri = substr($uri, 7);
-        }
-        $uri = trim(preg_replace('/!.*$/', '', $uri));
-        if ($uri !== '') {
-            $addrs[] = strtolower($uri);
-        }
-    }
-    return $addrs;
-}
-
-// Does the given rua/ruf tag in a parsed record include the address?
-function dmarcReportsTo(array $tags, string $tag, string $address): bool
-{
-    if (empty($tags[$tag]) || $address === '') {
-        return false;
-    }
-    return in_array(strtolower($address), dmarcReportAddresses($tags[$tag]), true);
-}
-
-// Build the recommended DMARC record. An existing record keeps ALL of its
-// tags (policy, sp, adkim, aspf, pct, fo, ...) — only the report addresses
-// are corrected so rua (and ruf, when the record has one) includes the
-// configured reporting address alongside any existing recipients.
-// With no existing record, emit the fleet-standard template.
-// Output order: v, p, rua, ruf, fo, then any remaining tags in their
-// original relative order; tags joined with '; '.
-function buildRecommendedDmarc(?array $tags, string $reportAddress): string
-{
-    $out = ['v' => 'DMARC1'];
-    $out['p'] = ($tags && !empty($tags['p'])) ? $tags['p'] : 'quarantine';
-
-    $mergeReportUris = function (?string $existing): string {
-        $uris = [];
-        if ($existing !== null && trim($existing) !== '') {
-            foreach (explode(',', $existing) as $uri) {
-                $uri = trim($uri);
-                if ($uri !== '') {
-                    $uris[] = $uri;
-                }
-            }
-        }
-        return implode(',', $uris);
-    };
-
-    // rua: preserve existing recipients, add the configured address if absent
-    $rua = $mergeReportUris($tags['rua'] ?? null);
-    if ($reportAddress !== '' && !dmarcReportsTo($tags ?? [], 'rua', $reportAddress)) {
-        $rua = ($rua === '') ? 'mailto:' . $reportAddress : $rua . ',mailto:' . $reportAddress;
-    }
-    if ($rua !== '') {
-        $out['rua'] = $rua;
-    }
-
-    if ($tags === null) {
-        // No existing record: fleet-standard template includes ruf + fo=1
-        if ($reportAddress !== '') {
-            $out['ruf'] = 'mailto:' . $reportAddress;
-        }
-        $out['fo'] = '1';
-    } else {
-        // ruf: only when the existing record carries one — same treatment
-        if (isset($tags['ruf'])) {
-            $ruf = $mergeReportUris($tags['ruf']);
-            if ($reportAddress !== '' && !dmarcReportsTo($tags, 'ruf', $reportAddress)) {
-                $ruf = ($ruf === '') ? 'mailto:' . $reportAddress : $ruf . ',mailto:' . $reportAddress;
-            }
-            if ($ruf !== '') {
-                $out['ruf'] = $ruf;
-            }
-        }
-        if (isset($tags['fo'])) {
-            $out['fo'] = $tags['fo'];
-        }
-        // Remaining tags keep their original relative order
-        foreach ($tags as $name => $value) {
-            if (!isset($out[$name])) {
-                $out[$name] = $value;
-            }
-        }
-    }
-
-    $parts = [];
-    foreach ($out as $name => $value) {
-        $parts[] = $name . '=' . $value;
-    }
-    return implode('; ', $parts);
-}
-
-function saveDnsStatus(mysqli $conn, int $dom_id, ?string $spfRecord, ?string $dkimRecord, ?string $dmarcRecord, string $reportAddress): void
-{
-    $spf_status = !empty($spfRecord) ? 1 : 0;
-    $dkim_status = !empty($dkimRecord) ? 1 : 0;
-
-    $dmarc_policy = 'none';
-    $has_policy = false;
-    $has_report_rua = false;
-    if (!empty($dmarcRecord)) {
-        $tags = parseDmarcTags($dmarcRecord);
-        if (isset($tags['p'])) {
-            $policy = strtolower(trim($tags['p']));
-            if (in_array($policy, ['none', 'quarantine', 'reject'])) {
-                $dmarc_policy = $policy;
-                $has_policy = true;
-            }
-        }
-        $has_report_rua = dmarcReportsTo($tags, 'rua', $reportAddress);
-    }
-    // DMARC passes with a parseable record carrying a valid policy whose
-    // rua reports to the configured address (Phase 3.2 rule).
-    $dmarc_status = (!empty($dmarcRecord) && $has_policy && $has_report_rua) ? 1 : 0;
-    $dns_status = ($spf_status && $dkim_status && $dmarc_status) ? 1 : 0;
-
-    $sql = "INSERT INTO dmarc_dns_status (dom_id, spf_rec, spf_status, dkim_rec, dkim_status, dmarc_rec, dmarc_policy, dmarc_status, dns_status, dns_last_checked)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
-            ON DUPLICATE KEY UPDATE
-                spf_rec = VALUES(spf_rec), spf_status = VALUES(spf_status),
-                dkim_rec = VALUES(dkim_rec), dkim_status = VALUES(dkim_status),
-                dmarc_rec = VALUES(dmarc_rec), dmarc_policy = VALUES(dmarc_policy),
-                dmarc_status = VALUES(dmarc_status), dns_status = VALUES(dns_status),
-                dns_last_checked = NOW()";
-    $stmt = $conn->prepare($sql);
-    $spf_save = $spfRecord ?? '';
-    $dkim_save = $dkimRecord ?? '';
-    $dmarc_save = $dmarcRecord ?? '';
-    $stmt->bind_param("isisissii", $dom_id, $spf_save, $spf_status, $dkim_save, $dkim_status, $dmarc_save, $dmarc_policy, $dmarc_status, $dns_status);
-    $stmt->execute();
-    $stmt->close();
-}
-// ---- End checker functions ----
-
-// Run the live checks
-$spfRecord = getSpfRecord($fqdn);
-$spf_good = !empty($spfRecord);
-
-$dkimResults = getDkimRecords($fqdn, 'default');
-$allDkimRecords = $dkimResults['records'];
-$primaryDkim = $dkimResults['primary'];
-$dkimRecord = $primaryDkim ? $primaryDkim['record'] : null;
-$dkim_good = !empty($dkimRecord);
-
-$dmarcRecord = getDmarcRecord($fqdn);
-$dmarc_tags = !empty($dmarcRecord) ? parseDmarcTags($dmarcRecord) : null;
-$dmarc_policy = 'none';
-$dmarc_has_policy = false;
-$dmarc_has_rua = false;
-$dmarc_has_ruf = false;
-$existing_rua = '';
-$existing_ruf = '';
-$dmarc_rua_reports_here = false;
-$dmarc_ruf_reports_here = false;
-if ($dmarc_tags !== null) {
-    if (isset($dmarc_tags['p'])) {
-        $policy = strtolower(trim($dmarc_tags['p']));
-        if (in_array($policy, ['none', 'quarantine', 'reject'])) {
-            $dmarc_policy = $policy;
-            $dmarc_has_policy = true;
-        }
-    }
-    $dmarc_has_rua = !empty($dmarc_tags['rua']);
-    $existing_rua = $dmarc_tags['rua'] ?? '';
-    $dmarc_has_ruf = !empty($dmarc_tags['ruf']);
-    $existing_ruf = $dmarc_tags['ruf'] ?? '';
-    $dmarc_rua_reports_here = dmarcReportsTo($dmarc_tags, 'rua', $report_address);
-    $dmarc_ruf_reports_here = dmarcReportsTo($dmarc_tags, 'ruf', $report_address);
-}
-// DMARC passes when a parseable record exists with a valid policy and its
-// rua includes the configured reporting address (Phase 3.2 rule).
-$dmarc_good = !empty($dmarcRecord) && $dmarc_has_policy && $dmarc_rua_reports_here;
-$overall_good = $spf_good && $dkim_good && $dmarc_good;
-
-// Recommended DMARC record: preserves the existing record's tags and only
-// corrects the report addresses (or the fleet template when there is none)
-$recommended_dmarc = buildRecommendedDmarc($dmarc_tags, $report_address);
-
-// Persist for the domains list / edit page status display
-saveDnsStatus($conn, $domain_id, $spfRecord, $dkimRecord, $dmarcRecord, $report_address);
+// Run the live checks (shared implementation in inc/dns_check_functions.php)
+extract(runDomainDnsCheck($conn, $domain_id, $fqdn, $report_address), EXTR_SKIP);
 
 function statusBadge(bool $ok, string $label): string {
     $class = $ok ? 'bg-success' : 'bg-danger';
@@ -333,7 +57,7 @@ function statusBadge(bool $ok, string $label): string {
 
 $page_title = 'DNS Check - ' . $fqdn;
 $page_header = 'DNS Check';
-$page_description = 'Live SPF, DKIM and DMARC verification for ' . $fqdn;
+$page_description = 'Live SPF, DKIM, DMARC, TLS-RPT and MTA-STS verification for ' . $fqdn;
 
 include __DIR__ . '/../inc/header.php';
 ?>
@@ -437,6 +161,51 @@ include __DIR__ . '/../inc/header.php';
             <?php if (!empty($dmarcRecord)): ?>
                 <div class="form-text">Built from your existing record: your policy and all other tags are preserved &mdash; only the report addresses are corrected to include <?php echo htmlspecialchars($report_address); ?>, alongside any existing report recipients.</div>
             <?php endif; ?>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- TLS-RPT -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-file-earmark-lock me-2"></i>TLS-RPT (SMTP TLS Reporting)</span>
+        <?php echo statusBadge($tlsrpt_good, 'TLS-RPT'); ?>
+    </div>
+    <div class="card-body">
+        <?php if ($tlsrptRecord): ?>
+            <p class="mb-1">Record found at <code>_smtp._tls.<?php echo htmlspecialchars($fqdn); ?></code>:</p>
+            <pre class="bg-light p-2 rounded text-break" style="white-space: pre-wrap;"><?php echo htmlspecialchars($tlsrptRecord); ?></pre>
+            <ul class="mb-0">
+                <li>Reports (rua): <?php echo $tlsrpt_has_rua ? htmlspecialchars($tlsrpt_existing_rua) : '<em>none set</em>'; ?></li>
+                <li>Reports to <?php echo htmlspecialchars($report_address); ?>: <strong><?php echo $tlsrpt_rua_reports_here ? 'Yes' : 'No'; ?></strong></li>
+            </ul>
+        <?php else: ?>
+            <p class="mb-0"><strong>No TLS-RPT record found</strong> at <code>_smtp._tls.<?php echo htmlspecialchars($fqdn); ?></code>. To receive SMTP TLS reports here, add a TXT record there containing <code>v=TLSRPTv1; rua=mailto:<?php echo htmlspecialchars($report_address); ?></code>.</p>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- MTA-STS -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-envelope-lock me-2"></i>MTA-STS</span>
+        <?php echo statusBadge($mtasts_good, 'MTA-STS'); ?>
+    </div>
+    <div class="card-body">
+        <?php if ($mtastsTxtRecord): ?>
+            <p class="mb-1">DNS record found at <code>_mta-sts.<?php echo htmlspecialchars($fqdn); ?></code>:</p>
+            <pre class="bg-light p-2 rounded text-break" style="white-space: pre-wrap;"><?php echo htmlspecialchars($mtastsTxtRecord); ?></pre>
+            <?php if ($mtastsPolicy): ?>
+                <ul class="mb-0">
+                    <li>Policy mode: <strong><?php echo htmlspecialchars($mtastsPolicy['mode']); ?></strong><?php echo $mtastsPolicy['mode'] === 'testing' ? ' (monitoring only &mdash; switch to enforce once TLS reports look clean)' : ''; ?></li>
+                    <li>Max age: <strong><?php echo $mtastsPolicy['max_age'] !== null ? number_format($mtastsPolicy['max_age']) . ' seconds' : '<em>not set</em>'; ?></strong></li>
+                    <li>MX hosts: <?php echo !empty($mtastsPolicy['mx']) ? htmlspecialchars(implode(', ', $mtastsPolicy['mx'])) : '<em>none listed</em>'; ?></li>
+                </ul>
+            <?php else: ?>
+                <div class="alert alert-warning py-2 mb-0">The policy file could not be fetched from <code>https://mta-sts.<?php echo htmlspecialchars($fqdn); ?>/.well-known/mta-sts.txt</code> &mdash; check that the mta-sts host resolves and serves the policy over HTTPS.</div>
+            <?php endif; ?>
+        <?php else: ?>
+            <p class="mb-0"><strong>No MTA-STS record found</strong> at <code>_mta-sts.<?php echo htmlspecialchars($fqdn); ?></code>. To publish a policy, add a TXT record there containing <code>v=STSv1; id=<?php echo date('Ymd'); ?>01</code> and serve the policy file at <code>https://mta-sts.<?php echo htmlspecialchars($fqdn); ?>/.well-known/mta-sts.txt</code>.</p>
         <?php endif; ?>
     </div>
 </div>

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../inc/bootstrap.php';
+require_once __DIR__ . '/../inc/dns_check_functions.php';
 
 // Check permissions
 requireAdminLogin();
@@ -80,6 +81,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 
                 $conn->commit();
+
+                // Run the DNS check at add time so the domains list and the
+                // dashboard show the real status immediately — the stub row
+                // inserted above otherwise reads as "fail" until someone
+                // opens the checker manually. Never block creation on it.
+                try {
+                    runDomainDnsCheck($conn, $domain_id, $fqdn, getDmarcReportAddress($conn));
+                } catch (Exception $e) {
+                    // The manual checker remains available from the domains list.
+                }
                 
                 // Redirect based on options
                 if (isset($_POST['redirect_back']) && $_POST['redirect_back'] == '1') {

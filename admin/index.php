@@ -274,6 +274,59 @@ $admin = getCurrentAdmin();
             </div>
         </div>
 
+
+    </div>
+</div>
+
+<!-- Additional Stats -->
+<div class="row g-4 mt-2">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-bar-chart me-2"></i>
+                    System Health Status
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row g-4">
+                    <div class="col-4 text-center">
+                        <div class="mb-2">
+                            <i class="bi bi-server fs-1 text-success"></i>
+                        </div>
+                        <h6>Database</h6>
+                        <span class="badge bg-success">
+                            <?php
+                            // Simple database connection test
+                            echo $conn->ping() ? 'Connected' : 'Disconnected';
+                            ?>
+                        </span>
+                    </div>
+                    
+                    <div class="col-4 text-center">
+                        <div class="mb-2">
+                            <i class="bi bi-envelope fs-1 text-<?php echo function_exists('mail') ? 'success' : 'warning'; ?>"></i>
+                        </div>
+                        <h6>Email System</h6>
+                        <span class="badge bg-<?php echo function_exists('mail') ? 'success' : 'warning'; ?>">
+                            <?php echo function_exists('mail') ? 'Available' : 'Limited'; ?>
+                        </span>
+                    </div>
+                    
+                    <div class="col-4 text-center">
+                        <div class="mb-2">
+                            <i class="bi bi-folder fs-1 text-<?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'success' : 'danger'; ?>"></i>
+                        </div>
+                        <h6>Log Directory</h6>
+                        <span class="badge bg-<?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'success' : 'danger'; ?>">
+                            <?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'Writable' : 'Read-only'; ?>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
         <!-- System Information -->
         <div class="card border-0 shadow-sm">
             <div class="card-header">
@@ -330,56 +383,6 @@ $admin = getCurrentAdmin();
                         <i class="bi bi-clock me-1"></i>
                         Last login: <?php echo formatAdminDate($admin['last_login']); ?>
                     </small>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Additional Stats -->
-<div class="row g-4 mt-2">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header">
-                <h5 class="card-title mb-0">
-                    <i class="bi bi-bar-chart me-2"></i>
-                    System Health Status
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="row g-4">
-                    <div class="col-md-4 text-center">
-                        <div class="mb-2">
-                            <i class="bi bi-server fs-1 text-success"></i>
-                        </div>
-                        <h6>Database</h6>
-                        <span class="badge bg-success">
-                            <?php
-                            // Simple database connection test
-                            echo $conn->ping() ? 'Connected' : 'Disconnected';
-                            ?>
-                        </span>
-                    </div>
-                    
-                    <div class="col-md-4 text-center">
-                        <div class="mb-2">
-                            <i class="bi bi-envelope fs-1 text-<?php echo function_exists('mail') ? 'success' : 'warning'; ?>"></i>
-                        </div>
-                        <h6>Email System</h6>
-                        <span class="badge bg-<?php echo function_exists('mail') ? 'success' : 'warning'; ?>">
-                            <?php echo function_exists('mail') ? 'Available' : 'Limited'; ?>
-                        </span>
-                    </div>
-                    
-                    <div class="col-md-4 text-center">
-                        <div class="mb-2">
-                            <i class="bi bi-folder fs-1 text-<?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'success' : 'danger'; ?>"></i>
-                        </div>
-                        <h6>Log Directory</h6>
-                        <span class="badge bg-<?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'success' : 'danger'; ?>">
-                            <?php echo is_writable(dirname($_SERVER['DOCUMENT_ROOT']) . '/logs') ? 'Writable' : 'Read-only'; ?>
-                        </span>
-                    </div>
                 </div>
             </div>
         </div>
