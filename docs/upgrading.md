@@ -63,14 +63,15 @@ start is safe. If the release ships migrations, apply them against
 the running database before or right after the restart:
 
 ```sh
-docker compose exec -T db mysql -u root -p dmarcconsole < db/migrations/001_example.sql
+docker compose exec -T db mysql -u root -p dmarcconsole < db/migrations/001_api_tokens.sql
 ```
 
 ## How versioning works
 
-Releases are dated versions (for example `1.261130` — 1.`YYMMDD`) so
-a version number tells you how old an install is at a glance. The
-schema convention is: `db/schema.sql` always describes a *fresh*
-install of the current release, and the numbered migrations bridge
-existing databases from one release to the next. The convention is
-documented in `db/migrations/README.md` in the repository.
+Releases use semantic versioning (`v1.0.0`, `v1.1.0`, …) and are
+published on the project's GitHub releases page — the first public
+release, v1.0.0, was published on December 4, 2026. The schema
+convention is: `db/schema.sql` always describes a *fresh* install of
+the current release, and the numbered migrations bridge existing
+databases from one release to the next. The convention is documented
+in `db/migrations/README.md` in the repository.
