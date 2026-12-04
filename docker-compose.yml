@@ -1,0 +1,59 @@
+# DMARCConsole — standalone Docker stack: the app plus its own MariaDB.
+#
+#   1. Change every password below (they must match in both services).
+#   2. docker compose up -d
+#   3. Open http://localhost:8080 and sign in with DMARC_ADMIN_USER /
+#      DMARC_ADMIN_PASSWORD, then change the password and enable MFA.
+#
+# The first start imports the database schema and creates the admin
+# account automatically from the environment below. Instance settings
+# (report mailbox, outgoing SMTP, and everything else) are then managed
+# in the panel under Settings, exactly like a regular install.
+# See DOCKER.md for the full notes.
+
+services:
+  app:
+    build: .
+    image: dmarcconsole:latest
+    ports:
+      - "8080:80"
+    environment:
+      TZ: UTC
+      # Database connection (must match the db service below)
+      DMARC_DB_HOST: db
+      DMARC_DB_PORT: "3306"
+      DMARC_DB_NAME: dmarcconsole
+      DMARC_DB_USER: dmarcconsole
+      DMARC_DB_PASS: "change-me-db-password"
+      # First administrator, created on first start only
+      DMARC_ADMIN_USER: admin
+      DMARC_ADMIN_EMAIL: admin@example.com
+      DMARC_ADMIN_PASSWORD: "change-me-admin-password"
+      # Public URL of this install (used in emails and links)
+      DMARC_APP_URL: "http://localhost:8080"
+    volumes:
+      - app-logs:/var/www/html/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: mariadb:11
+    environment:
+      MYSQL_DATABASE: dmarcconsole
+      MYSQL_USER: dmarcconsole
+      MYSQL_PASSWORD: "change-me-db-password"
+      MYSQL_ROOT_PASSWORD: "change-me-root-password"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  app-logs:
+  db-data:

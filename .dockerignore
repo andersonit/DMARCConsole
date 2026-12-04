@@ -1,0 +1,6 @@
+.git
+/**/*.mmdb.backup
+logs/*
+config/conf.php
+config/.installed
+admin/inc/config.php
