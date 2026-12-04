@@ -30,12 +30,7 @@ markdown_extensions:
       permalink: true
 
 nav:
-  - Main site:
-      - Website home: https://dmarcconsole.com/
-      - Features: https://dmarcconsole.com/features.html
-      - Screenshots: https://dmarcconsole.com/screenshots.html
-      - News: https://dmarcconsole.com/news.html
-      - Contact: https://dmarcconsole.com/contact.html
+  - Return to Main Site: https://dmarcconsole.com/
   - Home: index.md
   - Installation: installation.md
   - Configuration: configuration.md
