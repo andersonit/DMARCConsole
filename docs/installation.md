@@ -7,6 +7,18 @@ server. The production instance runs nginx + PHP-FPM on Ubuntu; any web
 server that can serve PHP with the `admin/` folder as its document root
 works.
 
+!!! note "Assumed install path"
+    This guide installs DMARCConsole into **`/var/www/DMARCConsole`** —
+    the name is the repository's own: `git clone` creates a
+    `DMARCConsole/` folder by default, so the assumed path is simply
+    that default placed in `/var/www`. The application tree lives
+    there, and the web server's document root is its `admin/`
+    subfolder. Every path in the guide uses that root; if your server's
+    layout differs, substitute your own path wherever
+    `/var/www/DMARCConsole` appears. Commands are written for
+    Debian/Ubuntu, where the web-server user is `www-data`; on other
+    distributions substitute your own (often `apache` or `nginx`).
+
 ## Requirements
 
 | Component | Requirement |
@@ -22,13 +34,40 @@ works.
 
 ## 1. Get the code
 
+The source is on GitHub:
+<https://github.com/andersonit/DMARCConsole>. Clone it into the install
+directory — or download a release archive from the same page and unpack
+it there instead; the resulting layout is identical.
+
+On a stock server `/var/www` is owned by root, so create the install
+directory as root and hand it to your own user first. Everything after
+this runs as your normal user, with `sudo` only where a command says so —
+there is no need to work as root:
+
 ```bash
-git clone https://github.com/andersonit/DMARCConsole.git
-cd DMARCConsole
+sudo mkdir -p /var/www/DMARCConsole
+sudo chown $USER:www-data /var/www/DMARCConsole
+git clone https://github.com/andersonit/DMARCConsole.git /var/www/DMARCConsole
+cd /var/www/DMARCConsole
 ```
 
-The rest of this guide assumes you are working in this checkout, referred
-to as the *install directory*.
+Then set the baseline ownership and permissions for the tree — owned by
+you, readable by the web server:
+
+```bash
+sudo chown -R $USER:www-data /var/www/DMARCConsole
+find /var/www/DMARCConsole -type d -exec chmod 755 {} +
+find /var/www/DMARCConsole -type f -exec chmod 644 {} +
+```
+
+(The `find` pass matters most if you unpacked an archive, which can
+carry whatever permissions it was packed with.) Two directories need
+more than this baseline — `logs/` and `backend/` must be writable at
+runtime. Their commands are in steps 6 and 7, where the reason for each
+is explained.
+
+The rest of this guide assumes you are working in this checkout, the
+*install directory*.
 
 ## 2. Install the PHP dependencies
 
@@ -107,38 +146,74 @@ This downloads `GeoLite2-City.mmdb`, `GeoLite2-Country.mmdb` and
 `geoip_download_base` setting (by default the P3TERX GitHub mirror — no
 MaxMind account or license key is needed).
 
+The databases land in `backend/` itself, and the nightly updater
+replaces them in place — so whoever runs the cron job needs write
+access to the `backend/` directory. That is covered in the next step.
+
 ## 7. Point the web server at the panel
 
-Set your virtual host's document root to the **`admin/`** folder of the
-install directory, with PHP handled by PHP-FPM. Everything sensitive —
-`backend/`, `config/`, `inc/`, `db/`, `logs/` — sits outside the document
-root by design and is never web-accessible.
+Set your virtual host's document root to **`/var/www/DMARCConsole/admin`**,
+with PHP handled by PHP-FPM. Everything sensitive — `backend/`,
+`config/`, `inc/`, `db/`, `logs/` — sits outside the document root by
+design and is never web-accessible.
 
 Serve the panel over **HTTPS**: it handles admin passwords and TOTP
-secrets.
+secrets. If you don't already have a certificate, the official
+[Certbot instructions](https://certbot.eff.org/instructions) walk
+through creating a virtual host and securing it with a free Let's
+Encrypt certificate for both nginx and Apache — pick your web server
+and distribution there and follow them alongside the sample
+configuration below.
 
-!!! note
-    A current sample vhost ships as `config/nginx.sample.conf`: it
-    sets the root to the `admin/` folder as described above, redirects
-    HTTP to HTTPS, and denies web access to configuration files,
-    `inc/` and logs. Replace the `admin.example.com` placeholder, the
-    install path and the certificate paths with your own.
+Sample virtual hosts ship in the repository — start from the one for
+your server, and replace the `admin.example.com` placeholder, the
+install path and the certificate paths with your own:
 
-The PHP user (web server and cron) also needs write access to the
-`logs/` directory in the install directory.
+- **nginx:** [`config/nginx.sample.conf`](https://github.com/andersonit/DMARCConsole/blob/main/config/nginx.sample.conf)
+- **Apache:** [`config/apache.sample.conf`](https://github.com/andersonit/DMARCConsole/blob/main/config/apache.sample.conf)
+
+Both set the document root to the `admin/` folder, redirect HTTP to
+HTTPS, and deny web access to configuration files, `inc/` and logs.
+
+### Runtime write access
+
+Only two directories are written to at runtime; everything else can
+stay read-only to the web server:
+
+| Directory | Who writes there | What |
+| --- | --- | --- |
+| `logs/` | the panel (as the web-server user) and the backend scripts (as the cron user) | the PHP error log (`php_errors.log`) and the backend scripts' own log files |
+| `backend/` | the GeoIP updater (as the cron user) | replaces the three `.mmdb` databases in place |
+
+```bash
+# logs/ — owned by you, group-writable by the web-server group, with
+# the setgid bit so log files created by either side keep the group:
+sudo mkdir -p /var/www/DMARCConsole/logs
+sudo chown $USER:www-data /var/www/DMARCConsole/logs
+sudo chmod 2775 /var/www/DMARCConsole/logs
+```
+
+`backend/` needs nothing extra while the cron jobs run as you (the
+directory's owner) or as root. If they run as the web-server user
+instead, hand that user the directory as well:
+
+```bash
+# Only if the cron jobs run as the web-server user:
+sudo chown -R www-data:www-data /var/www/DMARCConsole/backend
+```
 
 ## 8. Install the cron jobs
 
 Five entries run the four backend scripts (the summary script runs twice,
-on a daily and a weekly schedule). Times are UTC; substitute your install
-path:
+on a daily and a weekly schedule). Times are UTC; the paths use the
+install directory from step 1:
 
 ```cron
-*/30 * * * * cd /path/to/DMARCConsole/backend && php fetch_reports.php >> /path/to/DMARCConsole/logs/fetch_reports.log 2>&1
-0 8 * * * cd /path/to/DMARCConsole/backend && php summary_report.php --all --period=last1day --frequency=daily >> /path/to/DMARCConsole/logs/summary_reports.log 2>&1
-0 8 * * 1 cd /path/to/DMARCConsole/backend && php summary_report.php --all --period=last7days --frequency=weekly >> /path/to/DMARCConsole/logs/summary_reports.log 2>&1
-0 2 * * * cd /path/to/DMARCConsole/backend && php cleanup_reports.php >> /path/to/DMARCConsole/logs/cleanup_reports.log 2>&1
-0 3 * * * cd /path/to/DMARCConsole && php backend/update_geoip_databases.php --quiet >> /path/to/DMARCConsole/logs/geoip_update.log 2>&1
+*/30 * * * * cd /var/www/DMARCConsole/backend && php fetch_reports.php >> /var/www/DMARCConsole/logs/fetch_reports.log 2>&1
+0 8 * * * cd /var/www/DMARCConsole/backend && php summary_report.php --all --period=last1day --frequency=daily >> /var/www/DMARCConsole/logs/summary_reports.log 2>&1
+0 8 * * 1 cd /var/www/DMARCConsole/backend && php summary_report.php --all --period=last7days --frequency=weekly >> /var/www/DMARCConsole/logs/summary_reports.log 2>&1
+0 2 * * * cd /var/www/DMARCConsole/backend && php cleanup_reports.php >> /var/www/DMARCConsole/logs/cleanup_reports.log 2>&1
+0 3 * * * cd /var/www/DMARCConsole && php backend/update_geoip_databases.php --quiet >> /var/www/DMARCConsole/logs/geoip_update.log 2>&1
 ```
 
 ## 9. Create the first super_admin account

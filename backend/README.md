@@ -101,19 +101,19 @@ Adjust the path to your installation directory:
 
 ```bash
 # Fetch reports every 30 minutes
-*/30 * * * * cd /var/www/dmarcconsole/backend && php fetch_reports.php >> /var/www/dmarcconsole/logs/fetch_reports.log 2>&1
+*/30 * * * * cd /var/www/DMARCConsole/backend && php fetch_reports.php >> /var/www/DMARCConsole/logs/fetch_reports.log 2>&1
 
 # Daily summary at 08:00 UTC (watermark-based)
-0 8 * * * cd /var/www/dmarcconsole/backend && php summary_report.php --all --period=last1day --frequency=daily >> /var/www/dmarcconsole/logs/summary_reports.log 2>&1
+0 8 * * * cd /var/www/DMARCConsole/backend && php summary_report.php --all --period=last1day --frequency=daily >> /var/www/DMARCConsole/logs/summary_reports.log 2>&1
 
 # Weekly summary Mondays at 08:00 UTC
-0 8 * * 1 cd /var/www/dmarcconsole/backend && php summary_report.php --all --period=last7days --frequency=weekly >> /var/www/dmarcconsole/logs/summary_reports.log 2>&1
+0 8 * * 1 cd /var/www/DMARCConsole/backend && php summary_report.php --all --period=last7days --frequency=weekly >> /var/www/DMARCConsole/logs/summary_reports.log 2>&1
 
 # Cleanup nightly at 02:00 UTC
-0 2 * * * cd /var/www/dmarcconsole/backend && php cleanup_reports.php >> /var/www/dmarcconsole/logs/cleanup_reports.log 2>&1
+0 2 * * * cd /var/www/DMARCConsole/backend && php cleanup_reports.php >> /var/www/DMARCConsole/logs/cleanup_reports.log 2>&1
 
 # GeoIP database update nightly at 03:00 UTC
-0 3 * * * cd /var/www/dmarcconsole && php backend/update_geoip_databases.php --quiet >> /var/www/dmarcconsole/logs/geoip_update.log 2>&1
+0 3 * * * cd /var/www/DMARCConsole && php backend/update_geoip_databases.php --quiet >> /var/www/DMARCConsole/logs/geoip_update.log 2>&1
 ```
 
 ## Security Notes
