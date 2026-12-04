@@ -11,14 +11,15 @@ requireAdminLogin();
 // Page configuration
 $page_title = 'Dashboard';
 $page_header = 'Admin Dashboard';
-$page_description = 'Overview of system status and recent activity';
+$page_description = 'Overview of your DMARC reports and system status';
 $breadcrumb = [
     ['title' => 'Dashboard']
 ];
 
 // Get dashboard statistics
 $stats = getSystemStats();
-$recentActivity = getRecentAdminActivity(10);
+$recentActivity = getRecentAdminActivity(5);
+$recentReports = getRecentReports(8);
 
 // Get current admin info
 $admin = getCurrentAdmin();
@@ -119,28 +120,127 @@ $admin = getCurrentAdmin();
 
 <!-- Main Content Row -->
 <div class="row g-4">
-    <!-- Recent Activity -->
+    <!-- Recent Reports -->
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
-                    <i class="bi bi-activity me-2 text-primary"></i>
-                    Recent Admin Activity
+                    <i class="bi bi-envelope-open me-2"></i>
+                    Recent Reports
                 </h5>
-                <a href="/settings/activity.php" class="btn btn-sm btn-outline-primary">
+                <a href="/reports/" class="btn btn-sm btn-outline-light">
+                    View All
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <?php if (empty($recentReports)): ?>
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 mb-3 d-block opacity-50"></i>
+                        <p>No reports received yet</p>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($recentReports as $report): ?>
+                        <a href="/reports/view.php?report_id=<?php echo intval($report['id']); ?>" class="text-decoration-none text-body d-block activity-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <strong><?php echo htmlspecialchars($report['domain']); ?></strong>
+                                    <?php if (!$report['seen']): ?>
+                                        <span class="badge bg-info ms-1">New</span>
+                                    <?php endif; ?>
+                                    <div>
+                                        <small class="text-muted">
+                                            <?php echo htmlspecialchars($report['org']); ?> &middot;
+                                            <?php echo date('M j', strtotime($report['begin_time'])); ?> &ndash; <?php echo date('M j', strtotime($report['end_time'])); ?> &middot;
+                                            <?php echo formatNumber($report['total_messages']); ?> messages
+                                        </small>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <?php if (intval($report['failures']) > 0): ?>
+                                        <span class="badge bg-danger"><?php echo formatNumber($report['failures']); ?> failing</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-success">All passing</span>
+                                    <?php endif; ?>
+                                    <div>
+                                        <small class="text-muted"><?php echo formatAdminDate($report['loaded_time'], 'M j, g:i A'); ?></small>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions, Recent Activity & System Info -->
+    <div class="col-lg-4">
+        <!-- Quick Actions -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-lightning me-2"></i>
+                    Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <?php if (hasAdminPermission('create_domains')): ?>
+                        <a href="/domains/create.php" class="btn btn-primary btn-sm">
+                            <i class="bi bi-globe me-2"></i>Add Domain
+                        </a>
+                    <?php endif; ?>
+
+                    <?php if (hasAdminPermission('view_reports')): ?>
+                        <a href="/reports/" class="btn btn-info btn-sm">
+                            <i class="bi bi-graph-up me-2"></i>View Reports
+                        </a>
+                    <?php endif; ?>
+
+                    <?php if (hasAdminPermission('manage_settings')): ?>
+                        <a href="/settings/" class="btn btn-secondary btn-sm">
+                            <i class="bi bi-gear me-2"></i>System Settings
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Admin Activity (compact) -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-activity me-2"></i>
+                    Admin Activity
+                </h5>
+                <a href="/settings/activity.php" class="btn btn-sm btn-outline-light">
                     View All
                 </a>
             </div>
             <div class="card-body p-0">
                 <?php if (empty($recentActivity)): ?>
-                    <div class="text-center py-5 text-muted">
-                        <i class="bi bi-inbox fs-1 mb-3 d-block opacity-50"></i>
-                        <p>No recent activity</p>
+                    <div class="text-center py-4 text-muted">
+                        <p class="mb-0">No recent activity</p>
                     </div>
                 <?php else: ?>
                     <?php foreach ($recentActivity as $activity): ?>
+                        <?php
+                            // Details are stored as JSON ({"message": "..."}); show the message, never the raw JSON.
+                            $activityMessage = trim((string)($activity['description'] ?? ''));
+                            if (!empty($activity['details'])) {
+                                $decoded = json_decode($activity['details'], true);
+                                if (is_array($decoded) && !empty($decoded['message'])) {
+                                    $activityMessage = $decoded['message'];
+                                } elseif ($activityMessage === '') {
+                                    $activityMessage = $activity['details'];
+                                }
+                            }
+                            if ($activityMessage === '') {
+                                $activityMessage = ucfirst(str_replace('_', ' ', $activity['action_type']));
+                            }
+                        ?>
                         <div class="activity-item d-flex align-items-start">
-                            <div class="activity-icon bg-<?php 
+                            <div class="activity-icon bg-<?php
                                 echo match($activity['action_type']) {
                                     'create' => 'success',
                                     'update' => 'info',
@@ -162,69 +262,23 @@ $admin = getCurrentAdmin();
                                 ?>"></i>
                             </div>
                             <div class="flex-grow-1">
-                                <div class="d-flex justify-content-between align-items-start">
-                                    <div>
-                                        <strong><?php echo htmlspecialchars($activity['first_name'] . ' ' . $activity['last_name']); ?></strong>
-                                        <span class="text-muted">
-                                            <?php echo htmlspecialchars($activity['description']); ?>
-                                            <?php if ($activity['details']): ?>
-                                                <small class="text-muted">- <?php echo htmlspecialchars($activity['details']); ?></small>
-                                            <?php endif; ?>
-                                        </span>
-                                    </div>
-                                    <small class="text-muted"><?php echo formatAdminDate($activity['created_at'], 'M j, g:i A'); ?></small>
+                                <div>
+                                    <strong><?php echo htmlspecialchars($activity['first_name'] . ' ' . $activity['last_name']); ?></strong>
                                 </div>
-                                <?php if ($activity['resource_type'] && $activity['resource_id']): ?>
-                                    <small class="text-muted">
-                                        <?php echo ucfirst($activity['resource_type']); ?> ID: <?php echo $activity['resource_id']; ?>
-                                    </small>
-                                <?php endif; ?>
+                                <div class="text-muted small"><?php echo htmlspecialchars($activityMessage); ?></div>
+                                <small class="text-muted"><?php echo formatAdminDate($activity['created_at'], 'M j, g:i A'); ?></small>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </div>
         </div>
-    </div>
-    
-    <!-- Quick Actions & System Info -->
-    <div class="col-lg-4">
-        <!-- Quick Actions -->
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white border-0">
-                <h5 class="card-title mb-0">
-                    <i class="bi bi-lightning me-2 text-warning"></i>
-                    Quick Actions
-                </h5>
-            </div>
-            <div class="card-body">
-                <div class="d-grid gap-2">
-                    <?php if (hasAdminPermission('create_domains')): ?>
-                        <a href="/domains/create.php" class="btn btn-primary btn-sm">
-                            <i class="bi bi-globe me-2"></i>Add Domain
-                        </a>
-                    <?php endif; ?>
-                    
-                    <?php if (hasAdminPermission('view_reports')): ?>
-                        <a href="/reports/" class="btn btn-info btn-sm">
-                            <i class="bi bi-graph-up me-2"></i>View Reports
-                        </a>
-                    <?php endif; ?>
-                    
-                    <?php if (hasAdminPermission('manage_settings')): ?>
-                        <a href="/settings/" class="btn btn-secondary btn-sm">
-                            <i class="bi bi-gear me-2"></i>System Settings
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-        
+
         <!-- System Information -->
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-0">
+            <div class="card-header">
                 <h5 class="card-title mb-0">
-                    <i class="bi bi-info-circle me-2 text-info"></i>
+                    <i class="bi bi-info-circle me-2"></i>
                     System Information
                 </h5>
             </div>
@@ -268,9 +322,9 @@ $admin = getCurrentAdmin();
                         </div>
                     </div>
                 </div>
-                
+
                 <hr class="my-3">
-                
+
                 <div class="text-center">
                     <small class="text-muted">
                         <i class="bi bi-clock me-1"></i>
@@ -286,9 +340,9 @@ $admin = getCurrentAdmin();
 <div class="row g-4 mt-2">
     <div class="col-12">
         <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-0">
+            <div class="card-header">
                 <h5 class="card-title mb-0">
-                    <i class="bi bi-bar-chart me-2 text-success"></i>
+                    <i class="bi bi-bar-chart me-2"></i>
                     System Health Status
                 </h5>
             </div>

@@ -51,6 +51,32 @@ function getRecentAdminActivity($limit = 50) {
 }
 
 /**
+ * Most recently received DMARC aggregate reports, with per-report
+ * message totals and failure counts (same math as the reports list).
+ */
+function getRecentReports($limit = 8) {
+    global $conn;
+
+    $stmt = $conn->prepare("
+        SELECT r.id, r.begin_time, r.end_time, r.org, r.policy_p, r.seen, r.loaded_time,
+               dd.fqdn AS domain,
+               COALESCE(SUM(rr.rcount), 0) AS total_messages,
+               COALESCE(SUM(CASE WHEN (rr.dkim_align = 0 AND rr.spf_align = 0) THEN rr.rcount ELSE 0 END), 0) AS failures
+        FROM dmarc_reports r
+        JOIN dmarc_domains dd ON r.domain_id = dd.id
+        LEFT JOIN dmarc_rptrecords rr ON r.id = rr.report_id
+        GROUP BY r.id, r.begin_time, r.end_time, r.org, r.policy_p, r.seen, r.loaded_time, dd.fqdn
+        ORDER BY r.loaded_time DESC, r.id DESC
+        LIMIT ?
+    ");
+    $stmt->bind_param("i", $limit);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    return $result->fetch_all(MYSQLI_ASSOC);
+}
+
+/**
  * Trigger a summary report run for all recipients (single-admin model).
  * Executes backend/summary_report.php with --all and an optional custom
  * date range / frequency filter. Returns the script output.
@@ -640,10 +666,10 @@ function getGlobalNotificationEmail() {
             $stmt->execute();
             $result = $stmt->fetchColumn();
             
-            return $result ?: 'admin@example.com'; // Default fallback
+            return $result ?: 'admin@spoofmon.com'; // Default fallback
         } catch (Exception $e) {
             error_log("Failed to get global notification email: " . $e->getMessage());
-            return 'admin@example.com';
+            return 'admin@spoofmon.com';
         }
     } else if (isset($conn)) {
         try {
@@ -662,17 +688,17 @@ function getGlobalNotificationEmail() {
             $stmt->execute();
             $result = $stmt->get_result();
             if ($row = $result->fetch_assoc()) {
-                return $row['setting_value'] ?: 'admin@example.com';
+                return $row['setting_value'] ?: 'admin@spoofmon.com';
             }
             
-            return 'admin@example.com';
+            return 'admin@spoofmon.com';
         } catch (Exception $e) {
             error_log("Failed to get global notification email: " . $e->getMessage());
-            return 'admin@example.com';
+            return 'admin@spoofmon.com';
         }
     }
     
-    return 'admin@example.com';
+    return 'admin@spoofmon.com';
 }
 
 /**
