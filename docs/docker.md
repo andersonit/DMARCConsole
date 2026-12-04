@@ -118,6 +118,62 @@ docker compose up -d
 If a release ships database migrations, apply them as described in
 [Upgrading](upgrading.md).
 
+## Serving it over HTTPS (nginx + Certbot)
+
+The container serves plain HTTP. For a real deployment, put nginx in
+front of it on the host and let Certbot handle the certificate — the
+standard recipe:
+
+1. **Point a DNS name at the host** (for example
+   `dmarc.example.com`), then restrict the container to local access:
+   in `docker-compose.yml`, change the app port mapping to
+   `"127.0.0.1:8080:80"` and set `DMARC_APP_URL` to the HTTPS URL
+   (`https://dmarc.example.com`). Restart with `docker compose up -d`.
+   The panel is now reachable only through the proxy.
+
+2. **Install nginx and Certbot** (Debian/Ubuntu):
+
+   ```sh
+   sudo apt-get install nginx certbot python3-certbot-nginx
+   ```
+
+3. **Create the proxy site** — `/etc/nginx/sites-available/dmarcconsole`:
+
+   ```nginx
+   server {
+       listen 80;
+       server_name dmarc.example.com;
+
+       location / {
+           proxy_pass http://127.0.0.1:8080;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+   Enable it and reload:
+
+   ```sh
+   sudo ln -s /etc/nginx/sites-available/dmarcconsole /etc/nginx/sites-enabled/
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+4. **Get the certificate.** Certbot rewrites the site for HTTPS and
+   adds the HTTP → HTTPS redirect itself:
+
+   ```sh
+   sudo certbot --nginx -d dmarc.example.com
+   ```
+
+   Renewal is automatic (Certbot installs a systemd timer); verify it
+   with `sudo certbot renew --dry-run`.
+
+The panel builds its links and email URLs from `DMARC_APP_URL`, so
+once that is the HTTPS address everything points the right way.
+
 ## Variations
 
 - **Your own database server.** Skip the bundled MariaDB: point
@@ -125,9 +181,9 @@ If a release ships database migrations, apply them as described in
   and start only the app service (`docker compose up -d app`, with the
   `depends_on` on `db` removed), or run the image directly with
   `docker run` and the same environment variables.
-- **HTTPS.** The container serves plain HTTP on its port. For a public
-  deployment, put a TLS reverse proxy (Caddy, nginx, Traefik, …) in
-  front and set `DMARC_APP_URL` to the public HTTPS URL.
+- **HTTPS.** See [Serving it over HTTPS](#serving-it-over-https-nginx--certbot)
+  above for the nginx + Certbot recipe; any TLS reverse proxy works
+  the same way.
 
 ## Troubleshooting
 
