@@ -2,7 +2,7 @@
 
 Free, self-hosted, single-admin DMARC reporting: aggregate (rua), forensic (ruf), and TLS-RPT report collection, parsing, and analysis for your own domains, running entirely on your own server.
 
-DMARCConsole polls a report mailbox over IMAP, parses the XML and JSON reports receivers send, and presents them in a web panel built for one administrator — no multi-tenant accounts, no cloud service, no data leaving your infrastructure.
+DMARCConsole polls a report mailbox over IMAP, parses the XML and JSON reports receivers send, and presents them in a web-based DMARC console built for one administrator — no multi-tenant accounts, no cloud service, no data leaving your infrastructure.
 
 ## Features
 
