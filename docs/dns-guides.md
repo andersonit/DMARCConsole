@@ -12,6 +12,6 @@ external-domain verification records, and the policy journey from
 monitoring (`p=none`) through quarantine to reject, including
 alignment (`adkim` / `aspf`) choices.
 
-For now, [Installation, step 11](installation.md#11-add-your-first-domain-and-publish-its-dmarc-record)
+For now, [Installation, step 8](installation.md#8-add-your-first-domain-and-publish-its-dmarc-record)
 covers the basic `_dmarc` record for your first domain, including the
 exact-domain matching rule for subdomains.

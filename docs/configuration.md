@@ -11,7 +11,7 @@ layer a value lives in tells you where to change it:
    Both files are gitignored, and both accept the credentials from the
    environment instead (`DMARC_DB_HOST`, `DMARC_DB_PORT`, `DMARC_DB_NAME`,
    `DMARC_DB_USER`, `DMARC_DB_PASS`). See
-   [Installation, step 5](installation.md#5-bootstrap-configuration-database-credentials-only).
+   [Installation, appendix B](installation.md#b-bootstrap-configuration-database-credentials-only).
 
 2. **Everything else lives in the database**, in the `admin_settings`
    table (53 keys, seeded by `db/seed.sql`), and is edited in the panel
@@ -61,7 +61,7 @@ expected to replace.
 These settings describe the one mailbox the fetcher reads. The fetcher
 runs every 30 minutes, processes **UNSEEN** messages only, and identifies
 each report's domain exactly (see the exact-matching warning in
-[Installation, step 11](installation.md#11-add-your-first-domain-and-publish-its-dmarc-record)).
+[Installation, step 8](installation.md#8-add-your-first-domain-and-publish-its-dmarc-record)).
 
 | Setting | Seeded default | What it does |
 | --- | --- | --- |
