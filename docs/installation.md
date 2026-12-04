@@ -6,7 +6,7 @@ that run from cron. This guide installs it from the repository on a Linux
 server. The production instance runs nginx + PHP-FPM on Ubuntu; any web
 server that can serve PHP with the `admin/` folder as its document root
 works. Most of the setup is done by a browser-based installer
-(step 5); the manual equivalent of everything it does is kept in an
+(step 6); the manual equivalent of everything it does is kept in an
 appendix at the end of the guide.
 
 !!! note "Assumed install path"
@@ -30,7 +30,7 @@ appendix at the end of the guide.
 | Web server | nginx + PHP-FPM in production |
 | Composer | Installs the PHP dependencies (PHPMailer, RobThree TwoFactorAuth, MaxMind DB Reader) |
 | Report mailbox | A dedicated IMAP mailbox that receives your domains' DMARC reports |
-| Scheduler | cron, for the backend jobs in step 6 |
+| Scheduler | cron, for the backend jobs in step 7 |
 | Outbound network | SMTP for summary/notification mail; HTTPS for the GeoIP database downloads and — only if you enable it — Cloudflare Turnstile verification |
 
 ### Installing the requirements on a fresh server
@@ -61,7 +61,7 @@ sudo systemctl enable --now nginx mariadb php-fpm
 (`yum` works in place of `dnf` on older releases. If `php-imap` is not
 found, enable the EPEL repository first: `sudo dnf install epel-release`.)
 
-Nothing here has to be taken on faith: the web installer in step 5 checks
+Nothing here has to be taken on faith: the web installer in step 6 checks
 the PHP version and every extension before it does anything else, and
 stops with an explanation if one is missing.
 ## 1. Get the code
@@ -95,7 +95,7 @@ find /var/www/DMARCConsole -type f -exec chmod 644 {} +
 (The `find` pass matters most if you unpacked an archive, which can
 carry whatever permissions it was packed with.) Two directories need
 more than this baseline — `logs/` and `backend/` must be writable at
-runtime. Their commands are in step 4, where the reason for each is
+runtime. Their commands are in step 5, where the reason for each is
 explained.
 
 The rest of this guide assumes you are working in this checkout, the
@@ -117,7 +117,7 @@ Adjust the host if your database server is not on the same machine. Use
 this one user for everything — the panel, the backend scripts and your
 own administration all share it.
 
-You do not need to create any tables: the web installer (step 5)
+You do not need to create any tables: the web installer (step 6)
 imports the schema and the seed data itself, after checking that this
 account has the privileges to do it. If you would rather load them by
 hand, the commands are in appendix A.
@@ -146,7 +146,7 @@ install path and the certificate paths with your own:
 Both set the document root to the `admin/` folder, redirect HTTP to
 HTTPS, and deny web access to configuration files, `inc/` and logs.
 
-### Runtime write access
+## 5. Runtime write access
 
 Only two directories are written to at runtime; everything else can
 stay read-only to the web server:
@@ -172,7 +172,7 @@ instead, hand that user the directory as well:
 # Only if the cron jobs run as the web-server user:
 sudo chown -R www-data:www-data /var/www/DMARCConsole/backend
 ```
-## 5. Run the web installer
+## 6. Run the web installer
 
 Everything so far was preparation; this step is where the application
 is actually set up. With the panel being served over HTTPS (step 4),
@@ -185,7 +185,7 @@ The installer is a six-stage wizard:
    that the web-server user can write to `config/`, `admin/inc/`,
    `logs/` and `backend/`. Anything that fails is listed with an
    explanation and blocks the wizard until it is fixed — the usual
-   cause is directory permissions (step 4).
+   cause is directory permissions (step 5).
 2. **Database.** Enter the host, port, database name and the user from
    step 3. The installer creates the database if it does not exist,
    verifies the account can create and alter tables, and imports
@@ -199,7 +199,7 @@ The installer is a six-stage wizard:
    this replaces the manual SQL in appendix D — and the email address
    is also recorded as the administrative/notification address.
 4. **Settings.** Optional, and every field can be skipped and filled in
-   later (step 7): the site name and panel FQDN, the DMARC report
+   later (step 8): the site name and panel FQDN, the DMARC report
    address, the IMAP settings of the report mailbox, the first summary
    recipient, and Cloudflare Turnstile keys. Leave the Turnstile fields
    empty and Turnstile stays off.
@@ -209,7 +209,7 @@ The installer is a six-stage wizard:
    blocks the install.
 6. **Finish.** A summary of what was configured, and a link to the
    sign-in page. Sign in and enable MFA on the new account before doing
-   anything else (step 7).
+   anything else (step 8).
 
 !!! note "The installer locks itself"
     When the wizard completes it writes an install lock
@@ -227,7 +227,7 @@ The installer is a six-stage wizard:
     appendix D to create the first account — or remove
     `config/conf.php` and `admin/inc/config.php`, drop and recreate
     the database, and run the wizard again from the top.
-## 6. Install the cron jobs
+## 7. Install the cron jobs
 
 Five entries run the four backend scripts (the summary script runs twice,
 on a daily and a weekly schedule). The paths use the install directory
@@ -250,7 +250,7 @@ crontab -e
   the jobs as root also works, but the logs and GeoIP databases they
   create are then root-owned, which can stop the panel (running as the
   web-server user) writing its own error log into `logs/`. The
-  permissions in step 4 assume one owning user — keep the jobs in that
+  permissions in step 5 assume one owning user — keep the jobs in that
   user's crontab.
 
 **Alternative: a file in /etc/cron.d.** If you prefer system-style cron
@@ -284,10 +284,10 @@ runs within 30 minutes; after that, `logs/fetch_reports.log` should
 exist and show the run. To see it work immediately, run the first
 entry's command by hand once — on a new install it should exit quietly
 or report that there is nothing to fetch yet.
-## 7. First sign-in and configuration
+## 8. First sign-in and configuration
 
 Sign in at the panel URL with the administrator account created in
-step 5, then open **System → System Settings** (visible to
+step 6, then open **System → System Settings** (visible to
 super_admin only) and review the settings below. The installer's
 settings stage already prompted for most of them — treat this as the
 review pass, and fill in anything you skipped there. At minimum:
@@ -317,7 +317,7 @@ Two recommendations before you go further:
   internet-facing panel, create a Turnstile widget in your own
   Cloudflare account and save its keys. See
   [Configuration](configuration.md#login-security-cloudflare-turnstile).
-## 8. Add your first domain and publish its DMARC record
+## 9. Add your first domain and publish its DMARC record
 
 In the panel, go to **Domains** and add the domain. Then publish a DMARC
 record for it, pointing both report streams at your report address:
@@ -339,7 +339,7 @@ that doesn't match.
     domain and give it its own `_dmarc` record pointing at the report
     address. (This was learned in production, the day a mailing list
     launched.)
-## 9. Verification checklist
+## 10. Verification checklist
 
 - [ ] `php backend/fetch_reports.php` runs clean and its log shows a
       successful mailbox login ("Processing mailbox: …").
@@ -354,7 +354,7 @@ that doesn't match.
       being published.
 ## Appendix: manual installation
 
-The web installer (step 5) performs the schema import, the bootstrap
+The web installer (step 6) performs the schema import, the bootstrap
 configuration, the GeoIP download and the first-account creation for
 you. This appendix keeps the manual equivalent of each — as the
 fallback for anyone who prefers it, and as the recovery path if the
@@ -371,7 +371,7 @@ mysql -u dmarcconsole -p dmarcconsole < db/seed.sql
 `schema.sql` creates all 13 tables. `seed.sql` inserts the 53 default
 rows of the `admin_settings` table: instance-specific values are
 `example.com` placeholders and every credential field is empty, to be
-filled in from the panel after sign-in (step 7). **No admin user is
+filled in from the panel after sign-in (step 8). **No admin user is
 seeded** — the first account is created by the installer, or by hand
 in appendix D.
 ### B. Bootstrap configuration (database credentials only)
@@ -408,7 +408,7 @@ panel uses is resolved from `admin_settings` (see
 ### C. Download the GeoIP databases by hand
 
 Sender identification reads local MaxMind GeoLite2 databases. Fetch them
-once now (the nightly cron in step 6 keeps them current):
+once now (the nightly cron in step 7 keeps them current):
 
 ```bash
 php backend/update_geoip_databases.php
@@ -421,11 +421,11 @@ MaxMind account or license key is needed).
 
 The databases land in `backend/` itself, and the nightly updater
 replaces them in place — so whoever runs the cron job needs write
-access to the `backend/` directory. That is covered in step 4.
+access to the `backend/` directory. That is covered in step 5.
 ### D. Create the first super_admin account by hand
 
 If the web installer was not used — or was locked out before the
-administrator stage (see the recovery note in step 5) — the first
+administrator stage (see the recovery note in step 6) — the first
 account can be created directly in the database. Generate a password
 hash:
 

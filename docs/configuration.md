@@ -61,7 +61,7 @@ expected to replace.
 These settings describe the one mailbox the fetcher reads. The fetcher
 runs every 30 minutes, processes **UNSEEN** messages only, and identifies
 each report's domain exactly (see the exact-matching warning in
-[Installation, step 8](installation.md#8-add-your-first-domain-and-publish-its-dmarc-record)).
+[Installation, step 9](installation.md#9-add-your-first-domain-and-publish-its-dmarc-record)).
 
 | Setting | Seeded default | What it does |
 | --- | --- | --- |
