@@ -1,5 +1,4 @@
 /vendor/
-/public/inc/config.php
 /config/conf.php
 /config/.installed
 /logs/
