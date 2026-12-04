@@ -9,6 +9,13 @@ works. Most of the setup is done by a browser-based installer
 (step 6); the manual equivalent of everything it does is kept in an
 appendix at the end of the guide.
 
+!!! tip "Prefer containers?"
+    The [Docker Installation](docker.md) runs the same application —
+    panel and background jobs — in a container with its own database,
+    with no PHP, web server, or cron setup on the host. It is the
+    fastest way to get DMARCConsole running; this guide is for
+    installing it directly on a server.
+
 !!! note "Assumed install path"
     This guide installs DMARCConsole into **`/var/www/DMARCConsole`** —
     the name is the repository's own: `git clone` creates a
