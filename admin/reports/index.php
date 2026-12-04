@@ -24,6 +24,14 @@ if (isset($_GET['export']) && $_GET['export'] === '1') {
 
 // Get filter parameters
 $domain_filter = trim($_GET['domain'] ?? '');
+// Monitored domains for the filter dropdown
+$domain_options = [];
+$domain_options_result = $conn->query("SELECT fqdn FROM dmarc_domains WHERE active = 1 ORDER BY fqdn ASC");
+if ($domain_options_result) {
+    while ($domain_options_row = $domain_options_result->fetch_assoc()) {
+        $domain_options[] = $domain_options_row['fqdn'];
+    }
+}
 $period = intval($_GET['period'] ?? 30);
 $failures_only = isset($_GET['failures_only']) && $_GET['failures_only'] === '1';
 $page = max(1, intval($_GET['page'] ?? 1));
@@ -262,9 +270,15 @@ include __DIR__ . '/../inc/header.php';
         <form method="GET" class="row g-3">
             <div class="col-md-3">
                 <label for="domain" class="form-label">Domain</label>
-                <input type="text" class="form-control" id="domain" name="domain" 
-                       value="<?php echo htmlspecialchars($domain_filter); ?>"
-                       placeholder="Domain name">
+                <select class="form-select" id="domain" name="domain">
+                    <option value="">All domains</option>
+                    <?php foreach ($domain_options as $domain_option): ?>
+                    <option value="<?php echo htmlspecialchars($domain_option); ?>" <?php echo $domain_filter === $domain_option ? 'selected' : ''; ?>><?php echo htmlspecialchars($domain_option); ?></option>
+                    <?php endforeach; ?>
+                    <?php if ($domain_filter !== '' && !in_array($domain_filter, $domain_options, true)): ?>
+                    <option value="<?php echo htmlspecialchars($domain_filter); ?>" selected><?php echo htmlspecialchars($domain_filter); ?></option>
+                    <?php endif; ?>
+                </select>
             </div>
             <div class="col-md-2">
                 <label for="period" class="form-label">Time Period</label>
