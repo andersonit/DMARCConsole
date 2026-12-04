@@ -424,20 +424,49 @@ function dmarc_resolve_turnstile($db) {
  * (a throwaway bootstrap connection is opened).
  */
 function dmarc_brand($db = null) {
+    $db_settings = [];
+    $use_db = null;
+    $own_db = false;
     if ($db instanceof PDO || $db instanceof mysqli) {
         $db_settings = dmarc_load_db_settings($db);
+        $use_db = $db;
     } else {
-        $db_settings = [];
         $tmp = dmarc_open_bootstrap_db();
         if ($tmp) {
             $db_settings = dmarc_load_db_settings($tmp);
-            $tmp->close();
+            $use_db = $tmp;
+            $own_db = true;
         }
     }
     $name = dmarc_resolve_key('site_name', $db_settings);
+    $logo_url = (string)(dmarc_resolve_key('site_logo_url', $db_settings) ?? '');
+    // An uploaded logo (site_assets table, served by /logo.php) takes
+    // precedence over the URL setting.
+    $has_upload = false;
+    if ($use_db instanceof PDO) {
+        try {
+            $has_upload = (bool)$use_db->query("SELECT 1 FROM site_assets WHERE asset_key = 'logo' LIMIT 1")->fetchColumn();
+        } catch (Exception $e) {
+            $has_upload = false;
+        }
+    } elseif ($use_db instanceof mysqli) {
+        try {
+            $res = $use_db->query("SELECT 1 FROM site_assets WHERE asset_key = 'logo' LIMIT 1");
+            $has_upload = $res && $res->num_rows > 0;
+        } catch (Exception $e) {
+            $has_upload = false;
+        }
+    }
+    if ($own_db && $use_db) {
+        $use_db->close();
+    }
+    if ($has_upload) {
+        $app_url = (string)(dmarc_resolve_key('app_url', $db_settings) ?? '');
+        $logo_url = ($app_url !== '' ? rtrim($app_url, '/') : '') . '/logo.php';
+    }
     return [
         'name' => ($name !== null && $name !== '') ? $name : 'DMARCConsole',
         'app_name' => (string)(dmarc_resolve_key('app_name', $db_settings) ?? 'DMARC Reporting Service'),
-        'logo_url' => (string)(dmarc_resolve_key('site_logo_url', $db_settings) ?? ''),
+        'logo_url' => $logo_url,
     ];
 }

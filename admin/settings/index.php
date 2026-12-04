@@ -209,6 +209,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 }
             }
 
+            // Logo upload (stored in the database, served by /logo.php).
+            // An uploaded logo takes precedence over the Logo URL setting.
+            if (!empty($_POST['remove_site_logo'])) {
+                $conn->query("DELETE FROM site_assets WHERE asset_key = 'logo'");
+            } elseif (isset($_FILES['site_logo_file']) && $_FILES['site_logo_file']['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($_FILES['site_logo_file']['error'] !== UPLOAD_ERR_OK) {
+                    throw new Exception('Logo upload failed (error ' . $_FILES['site_logo_file']['error'] . ').');
+                }
+                if ($_FILES['site_logo_file']['size'] > 524288) {
+                    throw new Exception('Logo image is too large (maximum 512 KB).');
+                }
+                $logo_mime = (new finfo(FILEINFO_MIME_TYPE))->file($_FILES['site_logo_file']['tmp_name']);
+                $logo_exts = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml'];
+                if (!in_array($logo_mime, $logo_exts, true)) {
+                    throw new Exception('Logo must be a PNG, JPG, GIF, WebP, or SVG image.');
+                }
+                $logo_data = file_get_contents($_FILES['site_logo_file']['tmp_name']);
+                $stmt = $conn->prepare("INSERT INTO site_assets (asset_key, mime_type, data) VALUES ('logo', ?, ?) ON DUPLICATE KEY UPDATE mime_type = VALUES(mime_type), data = VALUES(data)");
+                $null = null;
+                $stmt->bind_param('sb', $logo_mime, $null);
+                $stmt->send_long_data(1, $logo_data);
+                $stmt->execute();
+            }
+
             // Log the activity
             logAdminActivity($_SESSION['admin_id'], 'settings_updated', 'system', null, 'Updated system settings');
             
@@ -242,6 +266,15 @@ if ($settings_result) {
         
         $settings[$row['setting_key']] = $value;
     }
+}
+
+// Whether a logo image has been uploaded (it takes precedence over the URL)
+$logo_uploaded = false;
+try {
+    $logo_check = $conn->query("SELECT 1 FROM site_assets WHERE asset_key = 'logo' LIMIT 1");
+    $logo_uploaded = $logo_check && $logo_check->num_rows > 0;
+} catch (Exception $e) {
+    $logo_uploaded = false;
 }
 
 // Default values if settings don't exist
@@ -322,7 +355,7 @@ include '../inc/header.php';
 <div class="container-fluid">
     <div class="row">
         <div class="col-lg-8">
-            <form method="POST" id="settingsForm">
+            <form method="POST" id="settingsForm" enctype="multipart/form-data">
             <!-- General Settings -->
             <div class="card mb-4">
                 <div class="card-header">
@@ -359,6 +392,19 @@ include '../inc/header.php';
                                     <input type="url" class="form-control" id="site_logo_url" name="site_logo_url"
                                            value="<?php echo htmlspecialchars($settings['site_logo_url'] ?? ''); ?>" placeholder="https://example.com/logo.png">
                                     <div class="form-text">Full URL to your logo image, shown in the panel header, on the login page, and in emails. Leave empty for the built-in logo. The panel header is dark blue, so a light or white logo works best there.</div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="site_logo_file" class="form-label">Logo Upload</label>
+                                    <input type="file" class="form-control" id="site_logo_file" name="site_logo_file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml">
+                                    <div class="form-text">Or upload an image instead (PNG, JPG, GIF, WebP, or SVG, max 512 KB). It is stored in the database — no external hosting needed — and takes precedence over the URL above.</div>
+                                    <?php if ($logo_uploaded): ?>
+                                    <div class="mt-2 d-flex align-items-center gap-3">
+                                        <span class="d-inline-block p-2 rounded" style="background:#446e9b;"><img src="/logo.php" alt="Uploaded logo" style="max-height:32px;"></span>
+                                        <label class="form-check-label"><input type="checkbox" class="form-check-input me-1" name="remove_site_logo" value="1"> Remove uploaded logo</label>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

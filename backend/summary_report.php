@@ -143,12 +143,22 @@ class DmarcSummaryReporter {
             'logo_html' => '',
         ];
         if ($withLogo) {
-            $logo = $this->brandSetting('site_logo_url', '');
-            if ($logo === '') {
-                $app_url = $this->brandSetting('app_url', '');
-                if ($app_url !== '') {
-                    $logo = rtrim($app_url, '/') . '/assets/logo.svg';
+            $app_url = $this->brandSetting('app_url', '');
+            $logo = '';
+            // An uploaded logo (site_assets, served by /logo.php) wins.
+            try {
+                $res = $this->db->query("SELECT 1 FROM site_assets WHERE asset_key = 'logo' LIMIT 1");
+                if ($res && $res->num_rows > 0 && $app_url !== '') {
+                    $logo = rtrim($app_url, '/') . '/logo.php';
                 }
+            } catch (Exception $e) {
+                // Table may not exist yet on older installs.
+            }
+            if ($logo === '') {
+                $logo = $this->brandSetting('site_logo_url', '');
+            }
+            if ($logo === '' && $app_url !== '') {
+                $logo = rtrim($app_url, '/') . '/assets/logo.svg';
             }
             if ($logo !== '') {
                 $vars['logo_html'] = "<img src='" . htmlspecialchars($logo) . "' alt='' style='height:48px; margin-bottom:10px;'><br>";
@@ -1483,22 +1493,22 @@ class DmarcSummaryReporter {
         <head>
             <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; }
-                .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+                .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
                 .header { text-align: center; border-bottom: 2px solid #446e9b; padding-bottom: 20px; margin-bottom: 30px; }
                 .header h1 { color: #446e9b; margin: 0; }
-                .no-data-notice { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; padding: 20px; border-radius: 8px; margin-bottom: 30px; text-align: center; }
-                .no-data-notice h2 { color: #856404; margin-top: 0; }
+                .no-data-notice { background: #f8f9fa; border: 1px solid #dee2e6; border-left: 4px solid #446e9b; color: #333; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+                .no-data-notice h2 { color: #446e9b; margin-top: 0; }
                 .info-section { background: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 30px; }
-                .domain-list { background: #e9ecef; padding: 15px; border-radius: 5px; margin: 15px 0; }
-                .domain-list h4 { margin-top: 0; color: #495057; }
+                .domain-list { background: #ffffff; border: 1px solid #dee2e6; padding: 15px; border-radius: 5px; margin: 15px 0; }
+                .domain-list h4 { margin-top: 0; color: #446e9b; }
                 .domain-list ul { margin: 10px 0; padding-left: 20px; }
                 .domain-list li { margin: 5px 0; }
                 .footer { margin-top: 40px; padding-top: 20px; border-top: 1px solid #dee2e6; color: #666; font-size: 0.9em; }
-                .helpful-links { background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; padding: 15px; border-radius: 5px; margin: 20px 0; }
-                .helpful-links h4 { margin-top: 0; color: #0c5460; }
+                .helpful-links { background: #f8f9fa; border: 1px solid #dee2e6; color: #333; padding: 15px; border-radius: 5px; margin: 20px 0; }
+                .helpful-links h4 { margin-top: 0; color: #446e9b; }
                 .helpful-links ul { margin: 10px 0; padding-left: 20px; }
                 .helpful-links li { margin: 5px 0; }
-                .helpful-links a { color: #0c5460; }
+                .helpful-links a { color: #446e9b; }
             </style>
         </head>
         <body>
@@ -1510,10 +1520,10 @@ class DmarcSummaryReporter {
                 </div>
                 
                 <div class='no-data-notice'>
-                    <h2>&#128202; No DMARC Reports Available</h2>
+                    <h2>No DMARC Reports Received</h2>
                     <p>We didn't receive any DMARC reports for your " . $domainDisplay . " during this period.</p>
                     <p>This could mean:</p>
-                    <ul style='text-align: left; display: inline-block; margin: 0;'>
+                    <ul style='margin: 0;'>
                         <li>No emails were sent from your domain(s)</li>
                         <li>Email providers haven't sent their reports yet (they can take 24-48 hours)</li>
                         <li>Your email traffic is very low</li>
@@ -1521,7 +1531,7 @@ class DmarcSummaryReporter {
                 </div>
                 
                 <div class='info-section'>
-                    <h3>&#128203; Monitored Domains</h3>
+                    <h3>Monitored Domains</h3>
                     <p>We are actively monitoring the following " . ($domainCount === 1 ? 'domain' : 'domains') . " for DMARC reports:</p>
                     <div class='domain-list'>
                         <ul>";
@@ -1537,7 +1547,7 @@ class DmarcSummaryReporter {
                 </div>
                 
                 <div class='helpful-links'>
-                    <h4>&#128279; Helpful Resources</h4>
+                    <h4>Helpful Resources</h4>
                     <ul>
                         <li><a href='" . ($summary['app_url'] ?? '') . "/reports/'>View Historical Reports in Dashboard</a></li>
                         <li><a href='" . ($summary['app_url'] ?? '') . "/domains/'>Manage Your Domains</a></li>
@@ -1545,7 +1555,7 @@ class DmarcSummaryReporter {
                 </div>
                 
                 <div class='info-section'>
-                    <h3>&#128640; What's Next?</h3>
+                    <h3>What's Next?</h3>
                     <p>Your DMARC monitoring is active and working correctly. If you expect to see reports but aren't receiving them consistently:</p>
                     <ol>
                         <li><strong>Verify your DMARC policy</strong> includes our reporting email address</li>
@@ -1557,9 +1567,9 @@ class DmarcSummaryReporter {
                 
                 <div class='footer'>
                     <p>This notification was automatically generated by " . htmlspecialchars($brand_app_name) . ".</p>
-                    <p>You receive this because no DMARC data was available for the reporting period.</p>
                     <p>If you have any questions, please contact our support team.</p>
                     <p><strong>Next report:</strong> We'll continue monitoring and send your next scheduled report when data is available.</p>
+                    <p><a href='" . ($summary['app_url'] ?? '') . "/reports/'>View detailed reports in your dashboard</a></p>
                 </div>
             </div>
         </body>
