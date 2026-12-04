@@ -1,6 +1,7 @@
 /vendor/
 /public/inc/config.php
 /config/conf.php
+/config/.installed
 /logs/
 /.venv/
 /backend/GeoLite2-Country.mmdb
