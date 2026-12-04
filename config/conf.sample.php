@@ -7,8 +7,8 @@
 // emails, retention, Cloudflare Turnstile, the GeoIP mirror, backend
 // debug flags) lives in the admin_settings table and is edited in the
 // admin panel under Settings after installation. See
-// inc/config_resolver.php for the resolution rules, and
-// db/phase33_config_migration.sql for the settings seed.
+// inc/config_resolver.php for the resolution rules, and db/seed.sql
+// for the seeded settings defaults.
 //
 // Precedence for every resolved value:
 //   environment variable > admin_settings (database) > built-in default
@@ -23,7 +23,7 @@ $database = [
     'host'     => getenv('DMARC_DB_HOST') ?: '127.0.0.1',
     'type'     => 'mysql',
     'name'     => getenv('DMARC_DB_NAME') ?: 'dmarcconsole',
-    'user'     => getenv('DMARC_DB_USER') ?: 'dmarcconsoleadmin',
+    'user'     => getenv('DMARC_DB_USER') ?: 'dmarcconsole',
     'password' => getenv('DMARC_DB_PASS') ?: 'YOUR_DATABASE_PASSWORD', // Update with your actual password
     'port'     => intval(getenv('DMARC_DB_PORT') ?: 3306),
 ];

@@ -77,45 +77,21 @@ cp config/conf.sample.php config/conf.php
 ```
 
 Edit the `$database` array in `config/conf.php` with the host, database
-name, user and password from step 3. (The sample's placeholder defaults
-still carry a legacy database/user name — replace all of them.)
+name, user and password from step 3.
 
-**Admin panel** — create `admin/inc/config.php` with this content,
-setting the same credentials:
+**Admin panel** — copy the shipped sample and set the same
+credentials:
 
-```php
-<?php
-// DMARCConsole - Admin Panel Bootstrap Configuration (instance-specific)
-
-define('DB_HOST', getenv('DMARC_DB_HOST') ?: '127.0.0.1');
-define('DB_NAME', getenv('DMARC_DB_NAME') ?: 'dmarcconsole');
-define('DB_USER', getenv('DMARC_DB_USER') ?: 'dmarcconsole');
-define('DB_PASS', getenv('DMARC_DB_PASS') ?: 'YOUR_DATABASE_PASSWORD');
-define('DB_PORT', intval(getenv('DMARC_DB_PORT') ?: 3306));
-
-// MFA protocol parameters (issuer is baked into enrolment URLs)
-define('MFA_ISSUER', 'DMARCConsole');
-define('MFA_DIGITS', 6);
-define('MFA_PERIOD', 30);
-
-// Sessions and token lifetimes (seconds)
-define('SESSION_LIFETIME', 7200);
-define('SESSION_NAME', 'DMARC_SESSION');
-define('CSRF_TOKEN_LIFETIME', 3600);
-define('PASSWORD_RESET_LIFETIME', 3600);
-define('EMAIL_VERIFICATION_LIFETIME', 86400);
-
-define('DEBUG_MODE', true);
-define('LOG_ERRORS', true);
-define('MAX_UPLOAD_SIZE', 5242880); // 5 MB
-define('ALLOWED_UPLOAD_TYPES', ['jpg', 'jpeg', 'png', 'gif', 'pdf']);
+```bash
+cp admin/inc/config.sample.php admin/inc/config.php
 ```
 
-!!! note
-    There is currently no shipped sample for `admin/inc/config.php` —
-    the block above is the complete set of definitions the panel needs.
-    Everything else the panel uses is resolved from `admin_settings`
-    (see [Configuration](configuration.md)).
+The sample holds the same database defines (with the same
+`DMARC_DB_*` environment overrides) plus the panel's code-level
+policy constants: MFA protocol parameters, session and token
+lifetimes, login rate limits and upload limits. Everything else the
+panel uses is resolved from `admin_settings` (see
+[Configuration](configuration.md)).
 
 ## 6. Download the GeoIP databases
 
@@ -141,11 +117,12 @@ root by design and is never web-accessible.
 Serve the panel over **HTTPS**: it handles admin passwords and TOTP
 secrets.
 
-!!! warning
-    The `config/nginx.sample.conf` shipped in the repository predates
-    the current single-admin layout (it points at a `public/` folder
-    that no longer exists). Do not copy it verbatim — set the root to
-    the `admin/` folder as described above.
+!!! note
+    A current sample vhost ships as `config/nginx.sample.conf`: it
+    sets the root to the `admin/` folder as described above, redirects
+    HTTP to HTTPS, and denies web access to configuration files,
+    `inc/` and logs. Replace the `admin.example.com` placeholder, the
+    install path and the certificate paths with your own.
 
 The PHP user (web server and cron) also needs write access to the
 `logs/` directory in the install directory.
