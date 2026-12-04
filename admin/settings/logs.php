@@ -178,7 +178,7 @@ include '../inc/header.php';
                         <h5 class="card-title mb-0">
                             <?php echo htmlspecialchars($available_logs[$selected_log]['title']); ?>
                         </h5>
-                        <small class="text-muted">
+                        <small class="text-white-50">
                             Total lines: <?php echo number_format($total_lines); ?> | 
                             File size: <?php echo formatBytes($available_logs[$selected_log]['size']); ?> |
                             Last modified: <?php echo date('M j, Y g:i A', $available_logs[$selected_log]['modified']); ?>
