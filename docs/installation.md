@@ -205,8 +205,46 @@ sudo chown -R www-data:www-data /var/www/DMARCConsole/backend
 ## 8. Install the cron jobs
 
 Five entries run the four backend scripts (the summary script runs twice,
-on a daily and a weekly schedule). Times are UTC; the paths use the
-install directory from step 1:
+on a daily and a weekly schedule). The paths use the install directory
+from step 1.
+
+**Which crontab?** The entries belong in the personal crontab of the user
+who owns the install tree — the jobs write to `logs/`, and the GeoIP job
+replaces files in `backend/`, so they must run as a user who can write
+both. Log in as that user and run:
+
+```bash
+crontab -e
+```
+
+- The first time, `crontab -e` may ask which editor to use — nano is the
+  straightforward choice.
+- Paste the five lines below, save, and exit. Run `crontab -l` afterwards
+  to print the installed entries back and confirm they took.
+- Careful: `sudo crontab -e` edits **root's** crontab, not yours. Running
+  the jobs as root also works, but the logs and GeoIP databases they
+  create are then root-owned, which can stop the panel (running as the
+  web-server user) writing its own error log into `logs/`. The
+  permissions in step 7 assume one owning user — keep the jobs in that
+  user's crontab.
+
+**Alternative: a file in /etc/cron.d.** If you prefer system-style cron
+files, create `/etc/cron.d/dmarcconsole` instead (owned by root, mode
+644). The format differs in one important way: every line carries an
+extra field naming the user to run as, like this:
+
+```cron
+*/30 * * * * youruser cd /var/www/DMARCConsole/backend && php fetch_reports.php >> /var/www/DMARCConsole/logs/fetch_reports.log 2>&1
+```
+
+The other four entries follow the same pattern. Don't install the jobs
+in both places, or everything runs twice.
+
+**Times.** Cron uses the server's local clock. The times below assume
+the server runs on UTC (recommended). If yours doesn't, shift the
+summary and cleanup hours to whatever suits you — the daily summary
+collects everything since the previous summary, so its exact hour is
+not critical.
 
 ```cron
 */30 * * * * cd /var/www/DMARCConsole/backend && php fetch_reports.php >> /var/www/DMARCConsole/logs/fetch_reports.log 2>&1
@@ -215,6 +253,12 @@ install directory from step 1:
 0 2 * * * cd /var/www/DMARCConsole/backend && php cleanup_reports.php >> /var/www/DMARCConsole/logs/cleanup_reports.log 2>&1
 0 3 * * * cd /var/www/DMARCConsole && php backend/update_geoip_databases.php --quiet >> /var/www/DMARCConsole/logs/geoip_update.log 2>&1
 ```
+
+**Check it worked.** `crontab -l` shows the five entries. The fetcher
+runs within 30 minutes; after that, `logs/fetch_reports.log` should
+exist and show the run. To see it work immediately, run the first
+entry's command by hand once — on a new install it should exit quietly
+or report that there is nothing to fetch yet.
 
 ## 9. Create the first super_admin account
 
