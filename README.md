@@ -13,7 +13,7 @@ DMARCConsole polls a report mailbox over IMAP, parses the XML and JSON reports r
 - **DMARC DNS checker** — validates a domain's DMARC record (rua/ruf membership, policy, alignment tags) and recommends a corrected record that preserves existing tags.
 - **Login security** — TOTP MFA with single-use backup codes, and Cloudflare Turnstile on the login form.
 - **Three-role admin model** — Super Admin, Admin, and Reporter (read-only), with sessions revalidated against the database on every request.
-- **Configurable retention** — 365 days by default, set in the panel's Settings, where nearly all instance configuration now lives (environment variables can override).
+- **Configurable retention** — report history is kept indefinitely by default, with a separate lifetime for processed report emails; both are set in the panel's Settings, where nearly all instance configuration lives (environment variables can override).
 
 ## License
 
@@ -21,7 +21,7 @@ DMARCConsole is free software, licensed under the **GNU Affero General Public Li
 
 ## Installation
 
-Installation documentation will be published with the first release. The codebase expects PHP 8.x with MariaDB/MySQL, an IMAP mailbox that receives your domains' DMARC reports, and cron entries for the report fetcher, summary sender, cleanup, and GeoIP updater (see `backend/cron_examples.txt`).
+Full documentation — requirements, the browser-based installer, configuration, and a manual-installation appendix — is published at <https://dmarcconsole.com/docs/> (source in [`docs/`](docs/) in this repository). In brief: the codebase expects PHP 8.x with MariaDB/MySQL, an IMAP mailbox that receives your domains' DMARC reports, and cron entries for the report fetcher, summary sender, cleanup, and GeoIP updater (see `backend/cron_examples.txt`).
 
 ## Credits
 
