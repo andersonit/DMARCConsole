@@ -1,9 +1,16 @@
+<?php
+// White-label brand (Settings -> Site Name / Logo URL); falls back to the
+// built-in DMARCConsole identity when unset.
+$brand = dmarc_brand($conn ?? $pdo ?? null);
+$brand_name = $brand['name'];
+$brand_logo = $brand['logo_url'] !== '' ? $brand['logo_url'] : '/assets/logo-white.svg';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo isset($page_title) ? htmlspecialchars($page_title) . ' - ' : ''; ?>DMARCConsole Admin</title>
+    <title><?php echo isset($page_title) ? htmlspecialchars($page_title) . ' - ' : ''; ?><?php echo htmlspecialchars($brand_name); ?></title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -288,9 +295,9 @@
         <nav class="admin-sidebar" id="adminSidebar">
             <a href="/" class="sidebar-brand">
                 <div class="d-flex align-items-center">
-                    <img src="/assets/logo-white.svg" alt="DMARCConsole logo" height="26" class="me-2">
+                    <img src="<?php echo htmlspecialchars($brand_logo); ?>" alt="<?php echo htmlspecialchars($brand_name); ?> logo" height="26" class="me-2">
                     <div>
-                        <strong>DMARCConsole</strong><br>
+                        <strong><?php echo htmlspecialchars($brand_name); ?></strong><br>
                         <small class="opacity-75">Admin Panel</small>
                     </div>
                 </div>

@@ -337,9 +337,23 @@ function sendAdminNotificationEmail($admin_id, $title, $message, $type = 'info',
     if (!function_exists('phpMail')) {
         require_once __DIR__ . '/../../inc/shared_functions.php';
     }
+
+    // White-label brand for the header and subject (Settings -> Site Name / Logo URL)
+    if (function_exists('dmarc_brand')) {
+        $brand = dmarc_brand($pdo ?? $conn ?? null);
+    } else {
+        $brand = ['name' => 'DMARCConsole', 'logo_url' => ''];
+    }
+    $brand_name = $brand['name'];
+    $brand_logo_url = $brand['logo_url'];
+    if ($brand_logo_url === '' && defined('APP_URL') && APP_URL !== '') {
+        $brand_logo_url = rtrim(APP_URL, '/') . '/assets/logo-white.svg';
+    }
+    $brand_logo_html = $brand_logo_url !== '' ? "<img src='" . htmlspecialchars($brand_logo_url) . "' alt='' style='height:40px; margin-bottom:8px;'><br>" : '';
+
     
     // Prepare email content
-    $email_title = "DMARCConsole Admin Alert: " . $title;
+    $email_title = $brand_name . " Admin Alert: " . $title;
     $priority_class = match($type) {
         'error' => 'high-priority',
         'warning' => 'medium-priority',
@@ -365,7 +379,7 @@ function sendAdminNotificationEmail($admin_id, $title, $message, $type = 'info',
             <style>
                 body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; background-color: #f8f9fa; }
                 .container { max-width: 600px; margin: 0 auto; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-                .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0; }
+                .header { background: linear-gradient(135deg, #446e9b 0%, #3f658f 100%); color: white; padding: 20px; border-radius: 8px 8px 0 0; }
                 .content { padding: 30px; }
                 .notification-type { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; margin-bottom: 15px; }
                 .type-info { background: #d1ecf1; color: #0c5460; }
@@ -382,7 +396,7 @@ function sendAdminNotificationEmail($admin_id, $title, $message, $type = 'info',
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin: 0; font-size: 24px;'>$type_icon DMARCConsole Admin Panel</h1>
+                    <h1 style='margin: 0; font-size: 24px;'>$brand_logo_html$type_icon $brand_name</h1>
                     <p style='margin: 5px 0 0 0; opacity: 0.9;'>System Notification</p>
                 </div>
                 <div class='content'>
@@ -403,7 +417,7 @@ function sendAdminNotificationEmail($admin_id, $title, $message, $type = 'info',
                     </div>
                 </div>
                 <div class='footer'>
-                    <p>This is an automated notification from the DMARCConsole Admin Panel.<br>
+                    <p>This is an automated notification from the $brand_name admin panel.<br>
                     You can manage your notification preferences in the admin settings.</p>
                 </div>
             </div>
@@ -442,9 +456,23 @@ function sendGlobalNotificationEmail($title, $message, $type = 'info', $action_u
     if (!function_exists('phpMail')) {
         require_once __DIR__ . '/../../inc/shared_functions.php';
     }
+
+    // White-label brand for the header and subject (Settings -> Site Name / Logo URL)
+    if (function_exists('dmarc_brand')) {
+        $brand = dmarc_brand($pdo ?? $conn ?? null);
+    } else {
+        $brand = ['name' => 'DMARCConsole', 'logo_url' => ''];
+    }
+    $brand_name = $brand['name'];
+    $brand_logo_url = $brand['logo_url'];
+    if ($brand_logo_url === '' && defined('APP_URL') && APP_URL !== '') {
+        $brand_logo_url = rtrim(APP_URL, '/') . '/assets/logo-white.svg';
+    }
+    $brand_logo_html = $brand_logo_url !== '' ? "<img src='" . htmlspecialchars($brand_logo_url) . "' alt='' style='height:40px; margin-bottom:8px;'><br>" : '';
+
     
     // Prepare email content
-    $email_title = "DMARCConsole Admin Alert: " . $title;
+    $email_title = $brand_name . " Admin Alert: " . $title;
     $priority_class = match($type) {
         'error' => 'high-priority',
         'warning' => 'medium-priority',
@@ -468,7 +496,7 @@ function sendGlobalNotificationEmail($title, $message, $type = 'info', $action_u
             <style>
                 body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background: #f8f9fa; }
                 .container { max-width: 600px; margin: 20px auto; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); overflow: hidden; }
-                .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
+                .header { background: linear-gradient(135deg, #446e9b 0%, #3f658f 100%); color: white; padding: 30px; text-align: center; }
                 .content { padding: 30px; }
                 .notification-type { display: inline-block; padding: 8px 16px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; margin-bottom: 20px; }
                 .type-info { background: #d1ecf1; color: #0c5460; }
@@ -485,7 +513,7 @@ function sendGlobalNotificationEmail($title, $message, $type = 'info', $action_u
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1 style='margin: 0; font-size: 24px;'>$type_icon DMARCConsole Admin Panel</h1>
+                    <h1 style='margin: 0; font-size: 24px;'>$brand_logo_html$type_icon $brand_name</h1>
                     <p style='margin: 5px 0 0 0; opacity: 0.9;'>Global System Notification</p>
                 </div>
                 <div class='content'>
@@ -506,7 +534,7 @@ function sendGlobalNotificationEmail($title, $message, $type = 'info', $action_u
                     </div>
                 </div>
                 <div class='footer'>
-                    <p>This is an automated global notification from the DMARCConsole Admin Panel.<br>
+                    <p>This is an automated global notification from the $brand_name admin panel.<br>
                     Global notification settings can be managed in the admin panel.</p>
                 </div>
             </div>
@@ -834,7 +862,15 @@ function notifySystemError($error_message, $context = '', $severity = 'error') {
 // Security Events
 function notifySecurityEvent($event_type, $details, $ip_address = null, $user_info = null) {
     $title = "Security Event: " . ucwords(str_replace('_', ' ', $event_type));
-    $user_display = $user_info ? (is_array($user_info) ? json_encode($user_info) : $user_info) : null;
+    if (is_array($user_info)) {
+        $pairs = [];
+        foreach ($user_info as $k => $v) {
+            $pairs[] = $k . ': ' . (is_array($v) ? json_encode($v) : $v);
+        }
+        $user_display = $pairs ? implode(', ', $pairs) : null;
+    } else {
+        $user_display = $user_info ?: null;
+    }
     $message = "Security event detected:\n\nEvent: $event_type\nDetails: $details" .
                ($ip_address ? "\nIP Address: $ip_address" : "") .
                ($user_display ? "\nUser Info: $user_display" : "") .

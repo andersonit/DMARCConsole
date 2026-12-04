@@ -41,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         if ($_POST['action'] === 'update_settings') {
             $settings_to_update = [
                 'site_name' => ['value' => trim($_POST['site_name'] ?? ''), 'type' => 'string'],
+                'site_logo_url' => ['value' => trim($_POST['site_logo_url'] ?? ''), 'type' => 'string'],
                 'admin_email' => ['value' => trim($_POST['admin_email'] ?? ''), 'type' => 'string'],
                 'dmarc_report_email' => ['value' => trim($_POST['dmarc_report_email'] ?? ''), 'type' => 'string'],
                 'session_timeout' => ['value' => intval($_POST['session_timeout'] ?? 14400), 'type' => 'integer'],
@@ -245,7 +246,8 @@ if ($settings_result) {
 
 // Default values if settings don't exist
 $defaults = [
-    'site_name' => 'DMARCConsole Admin',
+    'site_name' => 'DMARCConsole',
+    'site_logo_url' => '',
     'admin_email' => 'admin@spoofmon.com',
     'dmarc_report_email' => '',
     'session_timeout' => 14400, // 4 hours
@@ -338,7 +340,7 @@ include '../inc/header.php';
                                     <label for="site_name" class="form-label">Site Name</label>
                                     <input type="text" class="form-control" id="site_name" name="site_name" 
                                            value="<?php echo htmlspecialchars($settings['site_name']); ?>" required>
-                                    <div class="form-text">Name displayed in the admin panel header.</div>
+                                    <div class="form-text">Your brand name, shown in the panel, on the login page, and in outgoing emails.</div>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -347,6 +349,16 @@ include '../inc/header.php';
                                     <input type="email" class="form-control" id="admin_email" name="admin_email" 
                                            value="<?php echo htmlspecialchars($settings['admin_email']); ?>" required>
                                     <div class="form-text">Email for system notifications and alerts.</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="site_logo_url" class="form-label">Logo URL</label>
+                                    <input type="url" class="form-control" id="site_logo_url" name="site_logo_url"
+                                           value="<?php echo htmlspecialchars($settings['site_logo_url'] ?? ''); ?>" placeholder="https://example.com/logo.png">
+                                    <div class="form-text">Full URL to your logo image, shown in the panel header, on the login page, and in emails. Leave empty for the built-in logo. The panel header is dark blue, so a light or white logo works best there.</div>
                                 </div>
                             </div>
                         </div>

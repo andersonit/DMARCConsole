@@ -117,12 +117,17 @@ if ($_POST) {
 
 $page_title = 'Admin Login';
 ?>
+<?php
+$brand = dmarc_brand($conn ?? $pdo ?? null);
+$brand_name = $brand['name'];
+$brand_logo = $brand['logo_url'] !== '' ? $brand['logo_url'] : '/assets/logo-white.svg';
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo htmlspecialchars($page_title); ?> - DMARCConsole</title>
+    <title><?php echo htmlspecialchars($page_title); ?> - <?php echo htmlspecialchars($brand_name); ?></title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -262,8 +267,8 @@ $page_title = 'Admin Login';
 <body>
     <div class="login-container">
         <div class="login-header">
-            <img src="/assets/logo-white.svg" alt="DMARCConsole logo" width="64" height="64" class="mb-3 d-block mx-auto">
-            <h1>DMARCConsole Admin</h1>
+            <img src="<?php echo htmlspecialchars($brand_logo); ?>" alt="<?php echo htmlspecialchars($brand_name); ?> logo" width="64" height="64" class="mb-3 d-block mx-auto">
+            <h1><?php echo htmlspecialchars($brand_name); ?></h1>
         </div>
         
         <div class="login-body">
@@ -392,10 +397,10 @@ $page_title = 'Admin Login';
         <div class="login-footer">
             <p class="mb-0">
                 <i class="bi bi-shield-check me-1"></i>
-                Secured by DMARCConsole
+                Secured by <?php echo htmlspecialchars($brand_name); ?>
             </p>
             <p class="mb-0 mt-1">
-                <small>&copy; <?php echo date('Y'); ?> DMARCConsole. All rights reserved.</small>
+                <small>&copy; <?php echo date('Y'); ?> <?php echo htmlspecialchars($brand_name); ?>. All rights reserved.</small>
             </p>
         </div>
     </div>

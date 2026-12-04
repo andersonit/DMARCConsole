@@ -108,6 +108,54 @@ class DmarcSummaryReporter {
         }
         $this->db->set_charset("utf8mb4");
     }
+
+    private $brandCache = [];
+
+    /**
+     * White-label brand settings (site name, application name, logo URL)
+     * from admin_settings, read once per run. Cosmetic only: any failure
+     * falls back to the product defaults.
+     */
+    private function brandSetting($key, $default = '') {
+        if (array_key_exists($key, $this->brandCache)) {
+            return $this->brandCache[$key];
+        }
+        $value = $default;
+        try {
+            $stmt = $this->db->prepare("SELECT setting_value FROM admin_settings WHERE setting_key = ?");
+            $stmt->bind_param("s", $key);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($row && $row['setting_value'] !== null && $row['setting_value'] !== '') {
+                $value = $row['setting_value'];
+            }
+        } catch (Exception $e) {
+            // keep the default
+        }
+        return $this->brandCache[$key] = $value;
+    }
+
+    private function brandVars($withLogo = false) {
+        $vars = [
+            'name' => $this->brandSetting('site_name', 'DMARCConsole'),
+            'app_name' => $this->brandSetting('app_name', 'DMARC Reporting Service'),
+            'logo_html' => '',
+        ];
+        if ($withLogo) {
+            $logo = $this->brandSetting('site_logo_url', '');
+            if ($logo === '') {
+                $app_url = $this->brandSetting('app_url', '');
+                if ($app_url !== '') {
+                    $logo = rtrim($app_url, '/') . '/assets/logo.svg';
+                }
+            }
+            if ($logo !== '') {
+                $vars['logo_html'] = "<img src='" . htmlspecialchars($logo) . "' alt='' style='height:48px; margin-bottom:10px;'><br>";
+            }
+        }
+        return $vars;
+    }
     
     /**
      * Main execution function
@@ -1015,6 +1063,7 @@ class DmarcSummaryReporter {
             
             // Content
             $mail->isHTML(true);
+            $mail->CharSet = 'UTF-8';
             $mail->Subject = $subject;
             $mail->Body = $htmlBody;
             if ($textBody !== null && $textBody !== '') {
@@ -1033,6 +1082,10 @@ class DmarcSummaryReporter {
      * Generate HTML report content
      */
     private function generateHtmlReport($recipient, $reportData, $dateRange) {
+        $brand = $this->brandVars(true);
+        $brand_name = $brand['name'];
+        $brand_app_name = $brand['app_name'];
+        $brand_logo_html = $brand['logo_html'];
         global $summary;
         
         $summaryData = $reportData['summary'];
@@ -1045,16 +1098,16 @@ class DmarcSummaryReporter {
             <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; }
                 .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-                .header { text-align: center; border-bottom: 2px solid #007bff; padding-bottom: 20px; margin-bottom: 30px; }
-                .header h1 { color: #007bff; margin: 0; }
+                .header { text-align: center; border-bottom: 2px solid #446e9b; padding-bottom: 20px; margin-bottom: 30px; }
+                .header h1 { color: #446e9b; margin: 0; }
                 .summary { background: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 30px; }
                 .summary-table { width: 100%; border-collapse: collapse; }
                 .summary-row { display: table-row; }
                 .summary-item { display: table-cell; text-align: center; padding: 15px; width: 20%; vertical-align: top; }
-                .summary-number { font-size: 2em; font-weight: bold; color: #007bff; display: block; margin-bottom: 5px; }
+                .summary-number { font-size: 2em; font-weight: bold; color: #446e9b; display: block; margin-bottom: 5px; }
                 .summary-label { color: #666; font-size: 0.9em; }
                 .domain-section { margin-bottom: 30px; }
-                .domain-title { background: #007bff; color: white !important; padding: 10px 15px; margin: 0; font-size: 1.1em; }
+                .domain-title { background: #446e9b; color: white !important; padding: 10px 15px; margin: 0; font-size: 1.1em; }
                 .domain-title a, .domain-title a:link, .domain-title a:visited, .domain-title a:hover, .domain-title a:active { color: white !important; text-decoration: none !important; }
                 .domain-content { border: 1px solid #dee2e6; }
                 .report-table { width: 100%; border-collapse: collapse; }
@@ -1079,7 +1132,7 @@ class DmarcSummaryReporter {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1>DMARCConsole Summary Report</h1>
+                    " . $brand_logo_html . "<h1>" . htmlspecialchars($brand_name) . " Summary Report</h1>
                     <p>Hello " . htmlspecialchars($recipient['recipient_name']) . ",</p>
                     <p>Report Period: <strong>" . $dateRange['period_name'] . "</strong> (" . $dateRange['start_date'] . " to " . $dateRange['end_date'] . ")</p>
                 </div>
@@ -1118,7 +1171,7 @@ class DmarcSummaryReporter {
                 <div class='domain-section'>
                     <h3 class='domain-title'>" . htmlspecialchars($domain) . "</h3>
                     <div class='domain-content'>
-                        <h4 style='margin: 15px; color: #007bff;'>Report Summary</h4>
+                        <h4 style='margin: 15px; color: #446e9b;'>Report Summary</h4>
                         <table class='report-table'>
                             <thead>
                                 <tr>
@@ -1154,7 +1207,7 @@ class DmarcSummaryReporter {
             // Add IP details section if we have data
             if (!empty($domainData['ip_details'])) {
                 $html .= "
-                        <h4 style='margin: 20px 15px 15px 15px; color: #007bff;'>Detailed IP Address Analysis</h4>
+                        <h4 style='margin: 20px 15px 15px 15px; color: #446e9b;'>Detailed IP Address Analysis</h4>
                         <table class='report-table'>
                             <thead>
                                 <tr>
@@ -1270,7 +1323,7 @@ class DmarcSummaryReporter {
         
         $html .= "
                 <div class='footer'>
-                    <p>This report was automatically generated by DMARCConsole Reporting Service.</p>
+                    <p>This report was automatically generated by " . htmlspecialchars($brand_app_name) . ".</p>
                     <p>If you have any questions, please contact our support team.</p>
                     <p><a href='" . ($summary['app_url'] ?? '') . "/reports/'>View detailed reports in your dashboard</a></p>
                 </div>
@@ -1287,6 +1340,9 @@ class DmarcSummaryReporter {
      * diagnoses, formatted for the email's text/plain alternative part.
      */
     private function generateTextReport($recipient, $reportData, $dateRange) {
+        $brand = $this->brandVars();
+        $brand_name = $brand['name'];
+        $brand_app_name = $brand['app_name'];
         global $summary;
         
         $summaryData = $reportData['summary'];
@@ -1294,7 +1350,7 @@ class DmarcSummaryReporter {
                    round(($summaryData['passed_dmarc'] / $summaryData['total_messages']) * 100, 1) : 0;
         
         $lines = [];
-        $lines[] = "DMARCConsole Summary Report";
+        $lines[] = $brand_name . " Summary Report";
         $lines[] = "===========================";
         $lines[] = "";
         $lines[] = "Hello " . $recipient['recipient_name'] . ",";
@@ -1397,7 +1453,7 @@ class DmarcSummaryReporter {
         }
         
         $lines[] = "";
-        $lines[] = "This report was automatically generated by DMARCConsole Reporting Service.";
+        $lines[] = "This report was automatically generated by " . $brand_app_name . ".";
         $lines[] = "If you have any questions, please contact our support team.";
         $lines[] = "View detailed reports in your dashboard: " . ($summary['app_url'] ?? '') . "/reports/";
         
@@ -1408,6 +1464,10 @@ class DmarcSummaryReporter {
      * Generate HTML content for "no reports" notification
      */
     private function generateNoReportsHtmlReport($recipient, $dateRange, $domains) {
+        $brand = $this->brandVars(true);
+        $brand_name = $brand['name'];
+        $brand_app_name = $brand['app_name'];
+        $brand_logo_html = $brand['logo_html'];
         global $summary;
         
         // Build domain list for display
@@ -1424,8 +1484,8 @@ class DmarcSummaryReporter {
             <style>
                 body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; }
                 .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-                .header { text-align: center; border-bottom: 2px solid #007bff; padding-bottom: 20px; margin-bottom: 30px; }
-                .header h1 { color: #007bff; margin: 0; }
+                .header { text-align: center; border-bottom: 2px solid #446e9b; padding-bottom: 20px; margin-bottom: 30px; }
+                .header h1 { color: #446e9b; margin: 0; }
                 .no-data-notice { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; padding: 20px; border-radius: 8px; margin-bottom: 30px; text-align: center; }
                 .no-data-notice h2 { color: #856404; margin-top: 0; }
                 .info-section { background: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 30px; }
@@ -1444,7 +1504,7 @@ class DmarcSummaryReporter {
         <body>
             <div class='container'>
                 <div class='header'>
-                    <h1>DMARCConsole Report</h1>
+                    " . $brand_logo_html . "<h1>" . htmlspecialchars($brand_name) . " Report</h1>
                     <p>Hello " . htmlspecialchars($recipient['recipient_name']) . ",</p>
                     <p>Report Period: <strong>" . $dateRange['period_name'] . "</strong> (" . $dateRange['start_date'] . " to " . $dateRange['end_date'] . ")</p>
                 </div>
@@ -1496,7 +1556,7 @@ class DmarcSummaryReporter {
                 </div>
                 
                 <div class='footer'>
-                    <p>This notification was automatically generated by DMARCConsole Reporting Service.</p>
+                    <p>This notification was automatically generated by " . htmlspecialchars($brand_app_name) . ".</p>
                     <p>You receive this because no DMARC data was available for the reporting period.</p>
                     <p>If you have any questions, please contact our support team.</p>
                     <p><strong>Next report:</strong> We'll continue monitoring and send your next scheduled report when data is available.</p>
@@ -1513,6 +1573,9 @@ class DmarcSummaryReporter {
      * (Phase 3.0) — mirrors generateNoReportsHtmlReport().
      */
     private function generateNoReportsTextReport($recipient, $dateRange, $domains) {
+        $brand = $this->brandVars();
+        $brand_name = $brand['name'];
+        $brand_app_name = $brand['app_name'];
         global $summary;
         
         // Build domain list for display
@@ -1524,7 +1587,7 @@ class DmarcSummaryReporter {
         $domainDisplay = $domainCount === 1 ? $domainList[0] : $domainCount . ' domains';
         
         $lines = [];
-        $lines[] = "DMARCConsole Report";
+        $lines[] = $brand_name . " Report";
         $lines[] = "===================";
         $lines[] = "";
         $lines[] = "Hello " . $recipient['recipient_name'] . ",";
@@ -1560,7 +1623,7 @@ class DmarcSummaryReporter {
         $lines[] = "3. Wait 24-48 hours for email providers to send their reports";
         $lines[] = "4. Contact support if you continue to have concerns";
         $lines[] = "";
-        $lines[] = "This notification was automatically generated by DMARCConsole Reporting Service.";
+        $lines[] = "This notification was automatically generated by " . $brand_app_name . ".";
         $lines[] = "You receive this because no DMARC data was available for the reporting period.";
         $lines[] = "If you have any questions, please contact our support team.";
         $lines[] = "Next report: We'll continue monitoring and send your next scheduled report when data is available.";

@@ -164,6 +164,7 @@ function phpMail($emailTo, $emailSubject, $emailBody, $replyToEmail = null, $rep
             $mail->addAttachment($attachment['tmp_name'], $attachment['name']);
         }
         $mail->isHTML(true);
+        $mail->CharSet = 'UTF-8';
         $mail->Subject = $emailSubject;
         $mail->Body = $emailBody;
         $mail->AltBody = strip_tags(str_replace(["<br>", "<br />", "<br/>"], "\n", $emailBody));

@@ -20,7 +20,8 @@
 -- ============================================================================
 
 INSERT INTO `admin_settings` (`setting_key`, `setting_value`, `setting_type`, `description`, `is_editable`) VALUES
-  ('site_name', 'DMARCConsole Admin Panel', 'string', 'The name of the admin panel', 1),
+  ('site_name', 'DMARCConsole', 'string', 'Brand name shown in the panel, on the login page, and in emails.', 1),
+  ('site_logo_url', '', 'string', 'Full URL to a custom logo image (empty = built-in logo).', 1),
   ('session_timeout', '7200', 'integer', 'Admin session timeout in seconds', 1),
   ('max_login_attempts', '5', 'integer', 'Maximum login attempts before lockout', 1),
   ('lockout_duration', '900', 'integer', 'Lockout duration in seconds', 1),

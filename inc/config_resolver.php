@@ -38,6 +38,8 @@ function dmarc_config_map() {
         'app_url'   => ['section' => null, 'type' => 'string', 'default' => ''],
         'app_fqdn'  => ['section' => null, 'type' => 'string', 'default' => ''],
         'app_name'  => ['section' => null, 'type' => 'string', 'default' => 'DMARC Reporting Service'],
+        'site_name'  => ['section' => null, 'type' => 'string', 'default' => 'DMARCConsole'],
+        'site_logo_url' => ['section' => null, 'type' => 'string', 'default' => ''],
 
         // Outgoing mail (SMTP) — backend $mailer + admin SMTP_* constants
         'smtp_host'            => ['section' => 'mailer', 'path' => ['host'],            'type' => 'string',  'default' => 'localhost'],
@@ -411,5 +413,31 @@ function dmarc_resolve_turnstile($db) {
         'enabled' => (bool)dmarc_resolve_key('turnstile_enabled', $db_settings),
         'site_key' => (string)dmarc_resolve_key('turnstile_site_key', $db_settings),
         'secret_key' => (string)dmarc_resolve_key('turnstile_secret_key', $db_settings),
+    ];
+}
+
+/**
+ * White-label brand identity for the panel chrome and outgoing email:
+ * the site name, the long-form application name, and an optional custom
+ * logo URL, resolved from admin_settings like every other key
+ * (environment > database > default). $db may be PDO/mysqli or null
+ * (a throwaway bootstrap connection is opened).
+ */
+function dmarc_brand($db = null) {
+    if ($db instanceof PDO || $db instanceof mysqli) {
+        $db_settings = dmarc_load_db_settings($db);
+    } else {
+        $db_settings = [];
+        $tmp = dmarc_open_bootstrap_db();
+        if ($tmp) {
+            $db_settings = dmarc_load_db_settings($tmp);
+            $tmp->close();
+        }
+    }
+    $name = dmarc_resolve_key('site_name', $db_settings);
+    return [
+        'name' => ($name !== null && $name !== '') ? $name : 'DMARCConsole',
+        'app_name' => (string)(dmarc_resolve_key('app_name', $db_settings) ?? 'DMARC Reporting Service'),
+        'logo_url' => (string)(dmarc_resolve_key('site_logo_url', $db_settings) ?? ''),
     ];
 }
