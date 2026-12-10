@@ -166,6 +166,16 @@ class DmarcReportFetcher {
                 return;
             }
             
+            // Process from the highest message number downwards.
+            //
+            // processMessageAction() moves or deletes each message while we
+            // iterate, which renumbers every higher message number. With the
+            // ascending order that the search returns, the not-yet-processed
+            // messages drift and later iterations hit 'Bad message number' or
+            // copy the wrong message. Descending order keeps the remaining
+            // (lower) numbers stable.
+            rsort($messages);
+
             $processed = 0;
             $totalMessages = count($messages);
             
@@ -784,10 +794,22 @@ class DmarcReportFetcher {
         try {
             $data = $attachment['data'];
             
-            // Handle compressed files
-            if (strpos($attachment['filename'], '.zip') !== false || $attachment['type'] === 'zip') {
+            // Handle compressed files.
+            //
+            // Decide by the magic bytes of the payload rather than by the
+            // filename or the MIME subtype. Several providers deliver the
+            // report as a base64 attachment whose RFC 2047 encoded filename
+            // contains no literal '.gz' (web.de: '=2Exml=2Egz') and whose
+            // IMAP subtype is upper-cased ('GZIP'), so both strict string
+            // comparisons below miss it and the raw binary reaches the XML
+            // parser. The magic bytes are unambiguous.
+            if (strncmp($data, "\x1f\x8b", 2) === 0) {
+                $data = gzdecode($data);
+            } elseif (strncmp($data, "PK\x03\x04", 4) === 0 || strncmp($data, "PK\x05\x06", 4) === 0) {
                 $data = $this->extractFromZip($data);
-            } elseif (strpos($attachment['filename'], '.gz') !== false || $attachment['type'] === 'gzip') {
+            } elseif (strpos($attachment['filename'], '.zip') !== false || strtolower($attachment['type'] ?? '') === 'zip') {
+                $data = $this->extractFromZip($data);
+            } elseif (strpos($attachment['filename'], '.gz') !== false || strtolower($attachment['type'] ?? '') === 'gzip') {
                 $data = gzdecode($data);
             }
             
