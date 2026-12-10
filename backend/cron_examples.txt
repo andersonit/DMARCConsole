@@ -1,0 +1,23 @@
+# GeoIP Database Update Cron Job Examples
+# Add one of these lines to your crontab to automatically update GeoIP databases
+# MaxMind releases new databases daily on weekdays, so daily checking is recommended
+
+# Daily update at 3:00 AM (recommended - MaxMind updates weekdays)
+0 3 * * * cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet
+
+# Daily update at 2:00 AM on weekdays only (skips weekends)
+0 2 * * 1-5 cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet
+
+# Twice daily updates (if your application is very time-sensitive)
+0 2,14 * * * cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet
+
+# Weekly update every Sunday at 2:00 AM (less frequent, but still works)
+0 2 * * 0 cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet
+
+# To install, edit your crontab:
+# crontab -e
+# 
+# Then add one of the above lines and save.
+# 
+# To check if it's working, you can also test manually:
+# cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --check-only

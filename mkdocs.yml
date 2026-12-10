@@ -1,0 +1,43 @@
+site_name: DMARCConsole
+site_description: >-
+  Documentation for DMARCConsole — the free, self-hosted, single-admin
+  DMARC reporting console (aggregate, forensic and TLS-RPT reports).
+site_url: https://dmarcconsole.com/docs/
+repo_name: andersonit/DMARCConsole
+repo_url: https://github.com/andersonit/DMARCConsole
+copyright: >-
+  DMARCConsole is free software licensed under the
+  <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU Affero General
+  Public License v3.0</a> (AGPLv3).
+
+theme:
+  name: material
+  palette:
+    primary: custom
+    accent: custom
+  features:
+    - navigation.sections
+    - content.code.copy
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+
+nav:
+  - Return to Main Site: https://dmarcconsole.com/
+  - Home: index.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Report Mailbox Sources: mailbox-sources.md
+  - User Guide: user-guide.md
+  - DNS Setup Guides: dns-guides.md
+  - Interpreting Reports: interpreting-reports.md
+  - Upgrading: upgrading.md
+  - Docker Installation: docker.md
+  - API Reference: api.md

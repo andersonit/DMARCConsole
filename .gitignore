@@ -1,0 +1,18 @@
+/vendor/
+/config/conf.php
+/config/.installed
+/logs/
+/.venv/
+/backend/GeoLite2-Country.mmdb
+/backend/GeoLite2-City.mmdb
+/backend/GeoLite2-ASN.mmdb
+/.vscode/
+/admin/inc/config.php
+/site/
+/backend/GeoLite2-ASN.mmdb.backup
+/backend/GeoLite2-City.mmdb.backup
+/backend/GeoLite2-Country.mmdb.backup
+
+# GeoIP databases are downloaded artifacts - never track them
+*.mmdb
+*.mmdb.backup

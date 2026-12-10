@@ -1,0 +1,43 @@
+{
+    "name": "dmarcconsole/dmarcconsole",
+    "type": "project",
+    "description": "DMARCConsole - free, self-hosted, single-admin DMARC aggregate, forensic and TLS-RPT reporting.",
+    "keywords": [
+        "dmarcconsole",
+        "dmarc",
+        "dmarc-reports",
+        "email-security",
+        "reporting-service"
+    ],
+    "license": "AGPL-3.0-only",
+    "authors": [
+        {
+            "name": "Colin Anderson",
+            "email": "colin@neowyze.com",
+            "role": "Founder"
+        }
+    ],
+    "require": {
+        "php": ">=7.3",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo_mysql": "*",
+        "ext-xml": "*",
+        "ext-zip": "*",
+        "phpmailer/phpmailer": "^6.10",
+        "ext-imap": "*",
+        "robthree/twofactorauth": "^1.8",
+        "maxmind-db/reader": "^1.15"
+    },
+    "scripts": {
+        "phpstan" : "@php vendor/bin/phpstan analyse -- backend public config ",
+        "lint": "@php vendor/bin/parallel-lint --exclude vendor/ .",
+        "test": "@php vendor/bin/phpunit "
+    },
+    "suggest": {
+    },
+    "config": {
+        "platform": {
+        }
+    }
+}
