@@ -172,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'summary_send_no_reports_notification' => ['value' => isset($_POST['summary_send_no_reports_notification']) ? 1 : 0, 'type' => 'boolean'],
                 'report_retention_days' => ['value' => intval($_POST['report_retention_days'] ?? 0), 'type' => 'integer'],
                 'mailbox_retention_days' => ['value' => intval($_POST['mailbox_retention_days'] ?? 14), 'type' => 'integer'],
+                'mailbox_failed_retention_days' => ['value' => intval($_POST['mailbox_failed_retention_days'] ?? 0), 'type' => 'integer'],
                 'cleaner_mailbox_failed' => ['value' => trim($_POST['cleaner_mailbox_failed'] ?? 'none'), 'type' => 'string'],
                 'geoip_download_base' => ['value' => rtrim(trim($_POST['geoip_download_base'] ?? ''), '/'), 'type' => 'string'],
                 'turnstile_enabled' => ['value' => isset($_POST['turnstile_enabled']) ? 1 : 0, 'type' => 'boolean'],
@@ -282,6 +283,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 throw new Exception('Mailbox cleanup age must be between 0 and 3650 days.');
             }
 
+            if ($settings_to_update['mailbox_failed_retention_days']['value'] < 0 || $settings_to_update['mailbox_failed_retention_days']['value'] > 3650) {
+                throw new Exception('Failed-folder retention must be 0 (same as processed-email cleanup) or between 1 and 3650 days.');
+            }
             if (!in_array($settings_to_update['cleaner_mailbox_failed']['value'], ['none', 'seen', 'any'], true)) {
                 throw new Exception('Failed-folder cleanup must be none, seen or any.');
             }
@@ -467,6 +471,7 @@ $defaults = [
     'summary_send_no_reports_notification' => true,
     'report_retention_days' => 0,
     'mailbox_retention_days' => 14,
+    'mailbox_failed_retention_days' => 0,
     'cleaner_mailbox_failed' => 'none',
     'geoip_download_base' => 'https://github.com/P3TERX/GeoLite.mmdb/raw/download',
     'turnstile_enabled' => false,
@@ -1127,6 +1132,17 @@ include '../inc/header.php';
                                        value="<?php echo $settings['mailbox_retention_days']; ?>" min="0" max="3650" required>
                                 <div class="form-text">Days to keep processed report emails in the mailbox; older ones are deleted by the cleanup job. Does not affect database history.</div>
                                 <?php echo dmarc_settings_lock_note('mailbox_retention_days'); ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="mailbox_failed_retention_days" class="form-label">Mailbox Cleanup (failed emails)</label>
+                                <input type="number" class="form-control" id="mailbox_failed_retention_days" name="mailbox_failed_retention_days"<?php echo dmarc_settings_lock_attr('mailbox_failed_retention_days'); ?>
+                                       value="<?php echo $settings['mailbox_failed_retention_days']; ?>" min="0" max="3650" required>
+                                <div class="form-text">Days to keep failed report emails in the mailbox. 0 = same as processed-email cleanup above. Only applies when Failed-Folder Cleanup below is enabled.</div>
+                                <?php echo dmarc_settings_lock_note('mailbox_failed_retention_days'); ?>
                             </div>
                         </div>
                     </div>

@@ -445,6 +445,9 @@ $brand_logo = $brand['logo_url'] !== '' ? $brand['logo_url'] : '/assets/logo-whi
                                 <li><a class="dropdown-item" href="/settings/">
                                     <i class="bi bi-gear me-2"></i>Settings
                                 </a></li>
+                                <li><a class="dropdown-item" href="https://dmarcconsole.com/docs/" target="_blank" rel="noopener">
+                                    <i class="bi bi-question-circle me-2"></i>Documentation
+                                </a></li>
                                 <li><hr class="dropdown-divider"></li>
                                 <li><a class="dropdown-item text-danger" href="/logout.php">
                                     <i class="bi bi-box-arrow-right me-2"></i>Logout

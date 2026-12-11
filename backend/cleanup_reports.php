@@ -229,6 +229,20 @@ class DmarcReportCleaner {
     }
     
     /**
+     * Effective failed-folder retention in days: the split setting
+     * (mailbox_failed_retention_days) when positive, otherwise the
+     * processed-mail retention — so installs that never set the split
+     * keep their previous behavior exactly.
+     */
+    private function failedRetentionDays() {
+        $failed = (int)($this->cleanerConfig['mailboxes']['failed_days_old'] ?? 0);
+        if ($failed > 0) {
+            return $failed;
+        }
+        return (int)($this->cleanerConfig['mailboxes']['days_old'] ?? 14);
+    }
+
+    /**
      * Clean mailboxes based on the mailbox_retention_days setting
      * ($cleaner['mailboxes']['days_old']): SEEN messages older than the
      * retention are deleted; the failed folder follows
@@ -299,6 +313,7 @@ class DmarcReportCleaner {
 
         $days_old = $this->cleanerConfig['mailboxes']['days_old'] ?? 14;
         $cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - ($days_old * 24 * 60 * 60));
+        $failed_cutoff = gmdate('Y-m-d\TH:i:s\Z', time() - ($this->failedRetentionDays() * 24 * 60 * 60));
 
         try {
             $client->access_token(); // fail fast on an expired/revoked grant
@@ -330,7 +345,7 @@ class DmarcReportCleaner {
                     $name = trim(substr($failed_action, 8));
                     $folder_id = $client->find_child_folder_id('inbox', $name);
                     if ($folder_id !== null) {
-                        $this->cleanMicrosoftFolder($client, $folder_id, 'Inbox/' . $name, $cutoff, $failed_mode === 'seen');
+                        $this->cleanMicrosoftFolder($client, $folder_id, 'Inbox/' . $name, $failed_cutoff, $failed_mode === 'seen');
                     }
                 }
             }
@@ -396,6 +411,7 @@ class DmarcReportCleaner {
 
         $days_old = $this->cleanerConfig['mailboxes']['days_old'] ?? 14;
         $cutoff = gmdate('Y/m/d', time() - ($days_old * 24 * 60 * 60));
+        $failed_cutoff = gmdate('Y/m/d', time() - ($this->failedRetentionDays() * 24 * 60 * 60));
 
         try {
             $client->access_token(); // fail fast on an expired/revoked grant
@@ -422,7 +438,7 @@ class DmarcReportCleaner {
                     $name = DmarcGmailClient::LABEL_PREFIX . trim(substr($failed_action, 8));
                     $label_id = $client->find_label_id($name);
                     if ($label_id !== null) {
-                        $this->cleanGmailLabel($client, $label_id, $name, $cutoff, $failed_mode === 'seen');
+                        $this->cleanGmailLabel($client, $label_id, $name, $failed_cutoff, $failed_mode === 'seen');
                     }
                 }
             }
@@ -521,17 +537,23 @@ class DmarcReportCleaner {
             return;
         }
         
-        $daysOld = $this->cleanerConfig['mailboxes']['days_old'] ?? 14;
-        
+        // Determine folder type first: the failed folder follows its
+        // own retention split (mailbox_failed_retention_days, falling
+        // back to the processed-mail retention when unset).
+        $isSubfolder = (strpos($folderName, 'INBOX') === 0 && $folderName !== 'INBOX');
+        $folderType = $isSubfolder ? $this->getFolderType($folderName) : 'inbox';
+        $daysOld = ($folderType === 'failed')
+            ? $this->failedRetentionDays()
+            : ($this->cleanerConfig['mailboxes']['days_old'] ?? 14);
+
         $cutoffDate = date('d-M-Y', time() - ($daysOld * 24 * 60 * 60));
-        
+
         // Search for old messages
         $searchCriteria = "BEFORE \"$cutoffDate\"";
-        
-        // Determine folder type and appropriate search criteria
-        if (strpos($folderName, 'INBOX') === 0 && $folderName !== 'INBOX') {
+
+        // Appropriate search criteria per folder type
+        if ($isSubfolder) {
             // This is a subfolder (processed/failed messages)
-            $folderType = $this->getFolderType($folderName);
             
             if ($folderType === 'done') {
                 $searchCriteria .= ' SEEN'; // Only delete seen messages from done folder

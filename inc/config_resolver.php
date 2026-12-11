@@ -105,6 +105,10 @@ function dmarc_config_map() {
         // prunes processed report emails from the mailbox.
         'report_retention_days'  => ['section' => 'cleaner', 'path' => ['report_retention_days'],   'type' => 'integer', 'default' => 0],
         'mailbox_retention_days' => ['section' => 'cleaner', 'path' => ['mailboxes', 'days_old'], 'type' => 'integer', 'default' => 14],
+        // Failed-folder retention split: 0 (default) = fall back to
+        // mailbox_retention_days, preserving pre-split behavior on
+        // existing installs. Hosted provisioning pins 30.
+        'mailbox_failed_retention_days' => ['section' => 'cleaner', 'path' => ['mailboxes', 'failed_days_old'], 'type' => 'integer', 'default' => 0],
         'cleaner_mailbox_failed'   => ['section' => 'cleaner', 'path' => ['mailboxes', 'failed'],   'type' => 'string',  'default' => 'none'],
 
         // Hosted-tier plan cap: the maximum number of monitored
@@ -188,6 +192,7 @@ function dmarc_section_defaults() {
             'report_retention_days' => 0,
             'mailboxes' => [
                 'days_old' => 14,
+                'failed_days_old' => 0, // 0 = same as days_old
                 'done' => 'seen', // config-shape value; the done-folder rule is fixed in code
                 'failed' => 'none',
             ],

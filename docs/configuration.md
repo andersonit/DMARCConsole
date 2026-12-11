@@ -116,6 +116,7 @@ cost you history, so they are deliberately separate settings:
 | --- | --- | --- |
 | `report_retention_days` | `0` | Days to keep aggregate, TLS-RPT and forensic reports **in the database**. **`0` keeps all report history forever** — the default, and the recommended setting unless you have a specific reason to prune. Any positive value makes the nightly cleanup delete older reports permanently. |
 | `mailbox_retention_days` | `14` | Age in days after which **processed report emails** are deleted from the report mailbox by the nightly cleanup. This only affects the mailbox copies — the parsed reports in the database are governed by `report_retention_days`, not by this. |
+| `mailbox_failed_retention_days` | `0` | Age in days after which **failed report emails** are deleted from the report mailbox, when failed-folder cleanup is enabled. **`0` means "same as `mailbox_retention_days`"** — the default, preserving the single-retention behavior. Set a larger value (hosted instances use `30`) to keep failed mail longer for troubleshooting. |
 | `cleaner_mailbox_failed` | `none` | Failed-folder cleanup mode: `none`, `seen` or `any`. The default `none` means the `failed` folder is **never** cleaned automatically, so failed report emails stay available for troubleshooting. |
 | `geoip_download_base` | `https://github.com/P3TERX/GeoLite.mmdb/raw/download` | Base URL the GeoLite2 databases are downloaded from by `backend/update_geoip_databases.php`. |
 | `debug_fetch_reports` | `1` | Verbose logging for the report fetcher. |
