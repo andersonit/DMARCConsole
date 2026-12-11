@@ -41,7 +41,6 @@ INSERT INTO `admin_settings` (`setting_key`, `setting_value`, `setting_type`, `d
   ('last_daily_summary_watermark', '', 'string', 'Internal: loaded_time watermark for the scheduled daily summary', 0),
   ('dmarc_report_email', 'dmarc@example.com', 'string', 'DMARC reporting email address - the address monitored domains should send aggregate (rua) and forensic (ruf) DMARC reports to. The domain DNS checker validates each domain\'s DMARC record against this address.', 1),
   ('app_url', 'https://example.com', 'string', 'Public URL of the admin panel; used for links in emails.', 1),
-  ('app_fqdn', 'example.com', 'string', 'Primary domain name of this instance.', 1),
   ('app_name', 'DMARC Reporting Service', 'string', 'Application name shown where the panel identifies itself.', 1),
   ('smtp_host', 'mail.example.com', 'string', 'Outgoing SMTP server hostname.', 1),
   ('smtp_port', '587', 'integer', 'Outgoing SMTP server port.', 1),

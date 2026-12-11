@@ -36,7 +36,10 @@ function dmarc_config_map() {
     return [
         // Application identity (admin constants + summary app_url)
         'app_url'   => ['section' => null, 'type' => 'string', 'default' => ''],
-        'app_fqdn'  => ['section' => null, 'type' => 'string', 'default' => ''],
+        // DMARC reporting (rua/ruf) address — standalone; the DNS
+        // checker resolves it through here so an environment-pinned
+        // value (hosted provisioning) wins over the stored copy.
+        'dmarc_report_email' => ['section' => null, 'type' => 'string', 'default' => ''],
         'app_name'  => ['section' => null, 'type' => 'string', 'default' => 'DMARC Reporting Service'],
         'site_name'  => ['section' => null, 'type' => 'string', 'default' => 'DMARCConsole'],
         'site_logo_url' => ['section' => null, 'type' => 'string', 'default' => ''],
@@ -432,7 +435,7 @@ function dmarc_setting_via_bootstrap_db($setting_key) {
 
 /**
  * Admin entry point: define the instance constants the panel consumes
- * (APP_URL, APP_FQDN, APP_NAME, SMTP_*) from resolved settings. Called
+ * (APP_URL, APP_NAME, SMTP_*) from resolved settings. Called
  * by admin/inc/bootstrap.php after the database connections exist.
  * Constants already defined (e.g. by a legacy config.php) are left
  * untouched — those act as the file tier of the precedence rule.
@@ -441,7 +444,6 @@ function dmarc_define_instance_constants($db) {
     $db_settings = dmarc_load_db_settings($db);
     $constants = [
         'APP_URL' => 'app_url',
-        'APP_FQDN' => 'app_fqdn',
         'APP_NAME' => 'app_name',
         'SMTP_HOST' => 'smtp_host',
         'SMTP_PORT' => 'smtp_port',

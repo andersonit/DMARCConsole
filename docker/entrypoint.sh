@@ -25,8 +25,10 @@ fi
 # image). Fetch them on first start if missing; the nightly cron job
 # keeps them current afterwards.
 if [ ! -f "$APP/backend/GeoLite2-City.mmdb" ]; then
-    (cd "$APP" && php backend/update_geoip_databases.php --quiet) \
-        || echo "entrypoint: GeoIP download failed (continuing; it retries nightly and can be run from the panel)"
+    mkdir -p "$APP/logs"
+    echo "[$(date -u '+%Y-%m-%d %H:%M:%S UTC')] entrypoint: GeoIP databases missing, downloading" >> "$APP/logs/geoip.log"
+    (cd "$APP" && php backend/update_geoip_databases.php --quiet) >> "$APP/logs/geoip.log" 2>&1 \
+        || echo "entrypoint: GeoIP download failed (continuing; it retries nightly and can be run from the panel)" | tee -a "$APP/logs/geoip.log"
 fi
 
 exec /usr/bin/supervisord -c /etc/supervisor/dmarcconsole.conf

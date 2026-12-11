@@ -562,17 +562,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $siteName = trim($_POST['site_name'] ?? '');
-        $fqdn = trim($_POST['app_fqdn'] ?? '');
+        $appUrl = rtrim(trim($_POST['app_url'] ?? ''), '/');
         $reportEmail = trim($_POST['dmarc_report_email'] ?? '');
         if ($siteName !== '') {
             setup_set_setting($conn, 'app_name', $siteName);
             setup_set_setting($conn, 'site_name', $siteName);
             $setup['summary']['site_name'] = $siteName;
         }
-        if ($fqdn !== '') {
-            setup_set_setting($conn, 'app_fqdn', $fqdn);
-            setup_set_setting($conn, 'app_url', 'https://' . $fqdn);
-            $setup['summary']['fqdn'] = $fqdn;
+        if ($appUrl !== '') {
+            if (!filter_var($appUrl, FILTER_VALIDATE_URL)) {
+                setup_flash_error('The panel URL is not a valid URL.');
+                $conn->close();
+                setup_redirect();
+            }
+            setup_set_setting($conn, 'app_url', $appUrl);
+            $setup['summary']['app_url'] = $appUrl;
         }
         if ($reportEmail !== '') {
             if (!filter_var($reportEmail, FILTER_VALIDATE_EMAIL)) {
@@ -715,7 +719,7 @@ if ($step === 6) {
         'admin' => $setup['admin']['username'] ?? '',
         'admin_email' => $setup['admin']['email'] ?? '',
         'site_name' => $setup['summary']['site_name'] ?? null,
-        'fqdn' => $setup['summary']['fqdn'] ?? null,
+        'app_url' => $setup['summary']['app_url'] ?? null,
         'report_email' => $setup['summary']['report_email'] ?? null,
         'imap' => $setup['summary']['imap'] ?? null,
         'recipient' => $setup['summary']['recipient'] ?? null,
@@ -742,7 +746,7 @@ if ($step === 6) {
         '0 8 * * * cd ' . $installRoot . '/backend && php summary_report.php --all --period=last1day --frequency=daily >> ' . $installRoot . '/logs/summary_reports.log 2>&1',
         '0 8 * * 1 cd ' . $installRoot . '/backend && php summary_report.php --all --period=last7days --frequency=weekly >> ' . $installRoot . '/logs/summary_reports.log 2>&1',
         '0 2 * * * cd ' . $installRoot . '/backend && php cleanup_reports.php >> ' . $installRoot . '/logs/cleanup_reports.log 2>&1',
-        '0 3 * * * cd ' . $installRoot . ' && php backend/update_geoip_databases.php --quiet >> ' . $installRoot . '/logs/geoip_update.log 2>&1',
+        '0 3 * * * cd ' . $installRoot . ' && php backend/update_geoip_databases.php --quiet >> ' . $installRoot . '/logs/geoip.log 2>&1',
     ]);
     @file_put_contents(SETUP_LOCK_FILE, "DMARCConsole installed via the web setup wizard on " . gmdate('Y-m-d H:i:s') . " UTC\n");
     $_SESSION = [];
@@ -899,7 +903,7 @@ $stepNames = [1 => 'Requirements', 2 => 'Database', 3 => 'Administrator', 4 => '
                 <div class="col-md-6">
                     <label class="form-label" for="password">Password</label>
                     <input class="form-control" id="password" name="password" type="password" required>
-                    <div class="form-text">At least 8 characters — the same rule the panel enforces.</div>
+                    <div class="form-text">At least 8 characters.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="password_confirm">Confirm password</label>
@@ -922,9 +926,9 @@ $stepNames = [1 => 'Requirements', 2 => 'Database', 3 => 'Administrator', 4 => '
                     <input class="form-control" id="site_name" name="site_name" placeholder="DMARC Reporting Service">
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="app_fqdn">Panel hostname (FQDN)</label>
-                    <input class="form-control" id="app_fqdn" name="app_fqdn" placeholder="admin.example.com">
-                    <div class="form-text">Used to build the panel URL (https://…) in emails.</div>
+                    <label class="form-label" for="app_url">Panel URL</label>
+                    <input class="form-control" id="app_url" name="app_url" type="url" placeholder="https://admin.example.com">
+                    <div class="form-text">Public URL of this panel, used for links in emails.</div>
                 </div>
             </div>
             <h3 class="h6 mt-4">DMARC reports</h3>
@@ -1020,7 +1024,7 @@ $stepNames = [1 => 'Requirements', 2 => 'Database', 3 => 'Administrator', 4 => '
                     <tr><th>Initial settings</th><td>Skipped — set them under System → System Settings after sign-in</td></tr>
                 <?php else: ?>
                     <?php if ($finishSummary['site_name']): ?><tr><th>Site name</th><td><?php echo e($finishSummary['site_name']); ?></td></tr><?php endif; ?>
-                    <?php if ($finishSummary['fqdn']): ?><tr><th>Panel hostname</th><td><?php echo e($finishSummary['fqdn']); ?></td></tr><?php endif; ?>
+                    <?php if ($finishSummary['app_url']): ?><tr><th>Panel URL</th><td><?php echo e($finishSummary['app_url']); ?></td></tr><?php endif; ?>
                     <?php if ($finishSummary['report_email']): ?><tr><th>DMARC report address</th><td><?php echo e($finishSummary['report_email']); ?></td></tr><?php endif; ?>
                     <?php if ($finishSummary['imap']): ?><tr><th>Report mailbox</th><td><?php echo e($finishSummary['imap']); ?></td></tr><?php endif; ?>
                     <?php if ($finishSummary['recipient']): ?><tr><th>Summary recipient</th><td><?php echo e($finishSummary['recipient']); ?> (daily)</td></tr><?php endif; ?>

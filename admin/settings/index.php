@@ -144,7 +144,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 // values are handled separately below — an empty field
                 // keeps the stored value.
                 'app_url' => ['value' => rtrim(trim($_POST['app_url'] ?? ''), '/'), 'type' => 'string'],
-                'app_fqdn' => ['value' => trim($_POST['app_fqdn'] ?? ''), 'type' => 'string'],
                 'app_name' => ['value' => trim($_POST['app_name'] ?? ''), 'type' => 'string'],
                 'imap_name' => ['value' => trim($_POST['imap_name'] ?? ''), 'type' => 'string'],
                 'imap_host' => ['value' => trim($_POST['imap_host'] ?? ''), 'type' => 'string'],
@@ -184,6 +183,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'debug_cleanup_reports' => ['value' => isset($_POST['debug_cleanup_reports']) ? 1 : 0, 'type' => 'boolean']
             ];
             
+            // Environment-locked fields render readonly/disabled, so a
+            // disabled control submits nothing and a readonly one may
+            // submit a stale copy. Validate (and skip saving) the
+            // resolved environment value, never the posted one.
+            $db_settings_post = dmarc_load_db_settings($conn);
+            foreach (array_keys($settings_to_update) as $locked_key) {
+                if ($locked_key !== 'ingestion_source' && dmarc_settings_env_locked($locked_key)) {
+                    $settings_to_update[$locked_key]['value'] = dmarc_resolve_key($locked_key, $db_settings_post);
+                }
+            }
+
             // Validate settings
             if (empty($settings_to_update['site_name']['value'])) {
                 throw new Exception('Site name is required.');
@@ -216,10 +226,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             if (empty($settings_to_update['app_name']['value'])) {
                 throw new Exception('Application name is required.');
-            }
-
-            if (empty($settings_to_update['app_fqdn']['value']) || strpos($settings_to_update['app_fqdn']['value'], '://') !== false || strpos($settings_to_update['app_fqdn']['value'], ' ') !== false) {
-                throw new Exception('Application FQDN must be a bare hostname (no scheme).');
             }
 
             if (!in_array($settings_to_update['imap_encryption']['value'], ['ssl', 'starttls', 'none'], true)) {
@@ -327,7 +333,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             // Logo upload (stored in the database, served by /logo.php).
             // An uploaded logo takes precedence over the Logo URL setting.
-            if (!empty($_POST['remove_site_logo'])) {
+            if (dmarc_settings_env_locked('site_logo_url')) {
+                // Logo is environment-managed; ignore upload/removal.
+            } elseif (!empty($_POST['remove_site_logo'])) {
                 $conn->query("DELETE FROM site_assets WHERE asset_key = 'logo'");
             } elseif (isset($_FILES['site_logo_file']) && $_FILES['site_logo_file']['error'] !== UPLOAD_ERR_NO_FILE) {
                 if ($_FILES['site_logo_file']['error'] !== UPLOAD_ERR_OK) {
@@ -429,7 +437,6 @@ $defaults = [
     'enable_activity_logging' => true,
     // Phase 3.3 instance configuration (mirrors inc/config_resolver.php)
     'app_url' => '',
-    'app_fqdn' => '',
     'app_name' => 'DMARC Reporting Service',
     'imap_name' => 'DMARC Reports Mailbox',
     'imap_host' => '',
@@ -482,7 +489,10 @@ foreach ($defaults as $key => $default_value) {
 // too, so the form shows the configuration the instance actually uses
 // instead of stored seed values the environment overrides.
 $db_settings_for_resolve = dmarc_load_db_settings($conn);
-foreach (['imap_name', 'imap_host', 'imap_encryption', 'imap_novalidate_cert', 'imap_username', 'imap_mailbox', 'smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_novalidate_cert', 'smtp_username', 'smtp_from_email', 'smtp_from_name', 'smtp_reply_to', 'report_retention_days', 'mailbox_retention_days', 'cleaner_mailbox_failed'] as $resolved_key) {
+foreach (dmarc_config_map() as $resolved_key => $resolved_meta) {
+    if (!empty($resolved_meta['secret'])) {
+        continue; // secrets are never rendered (see $secret_set below)
+    }
     if (dmarc_is_env_overridden($resolved_key)) {
         $settings[$resolved_key] = dmarc_resolve_key($resolved_key, $db_settings_for_resolve);
     }
@@ -537,9 +547,10 @@ include '../inc/header.php';
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="site_name" class="form-label">Site Name</label>
-                                    <input type="text" class="form-control" id="site_name" name="site_name" 
+                                    <input type="text" class="form-control" id="site_name" name="site_name"<?php echo dmarc_settings_lock_attr('site_name'); ?> 
                                            value="<?php echo htmlspecialchars($settings['site_name']); ?>" required>
                                     <div class="form-text">Your brand name, shown in the panel, on the login page, and in outgoing emails.</div>
+                                    <?php echo dmarc_settings_lock_note('site_name'); ?>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -555,15 +566,16 @@ include '../inc/header.php';
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="site_logo_url" class="form-label">Logo URL</label>
-                                    <input type="url" class="form-control" id="site_logo_url" name="site_logo_url"
+                                    <input type="url" class="form-control" id="site_logo_url" name="site_logo_url"<?php echo dmarc_settings_lock_attr('site_logo_url'); ?>
                                            value="<?php echo htmlspecialchars($settings['site_logo_url'] ?? ''); ?>" placeholder="https://example.com/logo.png">
                                     <div class="form-text">Full URL to your logo image, shown in the panel header, on the login page, and in emails. Leave empty for the built-in logo. The panel header is dark blue, so a light or white logo works best there.</div>
+                                    <?php echo dmarc_settings_lock_note('site_logo_url'); ?>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="site_logo_file" class="form-label">Logo Upload</label>
-                                    <input type="file" class="form-control" id="site_logo_file" name="site_logo_file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml">
+                                    <input type="file" class="form-control" id="site_logo_file" name="site_logo_file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"<?php echo dmarc_settings_lock_attr('site_logo_url', true); ?>>
                                     <div class="form-text">Or upload an image instead (PNG, JPG, GIF, WebP, or SVG, max 512 KB). It is stored in the database — no external hosting needed — and takes precedence over the URL above.</div>
                                     <?php if ($logo_uploaded): ?>
                                     <div class="mt-2 d-flex align-items-center gap-3">
@@ -579,9 +591,10 @@ include '../inc/header.php';
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="dmarc_report_email" class="form-label">DMARC Reporting Email</label>
-                                    <input type="email" class="form-control" id="dmarc_report_email" name="dmarc_report_email"
+                                    <input type="email" class="form-control" id="dmarc_report_email" name="dmarc_report_email"<?php echo dmarc_settings_lock_attr('dmarc_report_email'); ?>
                                            value="<?php echo htmlspecialchars($settings['dmarc_report_email']); ?>" required>
                                     <div class="form-text">The address this instance's domains should send DMARC reports to &mdash; the <code>rua</code>/<code>ruf</code> target published in their DMARC records. The domain DNS checker validates each domain's DMARC record against this address.</div>
+                                    <?php echo dmarc_settings_lock_note('dmarc_report_email'); ?>
                                 </div>
                             </div>
                         </div>
@@ -635,17 +648,10 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="app_url" class="form-label">Application URL</label>
-                                <input type="url" class="form-control" id="app_url" name="app_url"
+                                <input type="url" class="form-control" id="app_url" name="app_url"<?php echo dmarc_settings_lock_attr('app_url'); ?>
                                        value="<?php echo htmlspecialchars($settings['app_url']); ?>" required>
                                 <div class="form-text">Public URL of this admin panel. Used for links in notification and summary emails.</div>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label for="app_fqdn" class="form-label">Application FQDN</label>
-                                <input type="text" class="form-control" id="app_fqdn" name="app_fqdn"
-                                       value="<?php echo htmlspecialchars($settings['app_fqdn']); ?>" required>
-                                <div class="form-text">This instance's primary domain name (no scheme, e.g. example.com).</div>
+                                    <?php echo dmarc_settings_lock_note('app_url'); ?>
                             </div>
                         </div>
                     </div>
@@ -653,9 +659,10 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="app_name" class="form-label">Application Name</label>
-                                <input type="text" class="form-control" id="app_name" name="app_name"
+                                <input type="text" class="form-control" id="app_name" name="app_name"<?php echo dmarc_settings_lock_attr('app_name'); ?>
                                        value="<?php echo htmlspecialchars($settings['app_name']); ?>" required>
                                 <div class="form-text">Product name used where the panel identifies the application itself.</div>
+                                    <?php echo dmarc_settings_lock_note('app_name'); ?>
                             </div>
                         </div>
                     </div>
@@ -689,7 +696,7 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="fetcher_when_done_action" class="form-label">After Successful Processing</label>
-                                <select class="form-select" id="fetcher_when_done_action" name="fetcher_when_done_action">
+                                <select class="form-select" id="fetcher_when_done_action" name="fetcher_when_done_action"<?php echo dmarc_settings_lock_attr('fetcher_when_done', true); ?>>
                                     <option value="mark_seen"<?php echo $done_filing['action'] === 'mark_seen' ? ' selected' : ''; ?>>Mark as seen</option>
                                     <option value="delete"<?php echo $done_filing['action'] === 'delete' ? ' selected' : ''; ?>>Move to Trash</option>
                                     <option value="move_to"<?php echo $done_filing['action'] === 'move_to' ? ' selected' : ''; ?>>Move to folder</option>
@@ -697,15 +704,16 @@ include '../inc/header.php';
                             </div>
                             <div class="mb-3" id="fetcher_when_done_folder_wrap">
                                 <label for="fetcher_when_done_folder" class="form-label">Folder Name</label>
-                                <input type="text" class="form-control" id="fetcher_when_done_folder" name="fetcher_when_done_folder"
+                                <input type="text" class="form-control" id="fetcher_when_done_folder" name="fetcher_when_done_folder"<?php echo dmarc_settings_lock_attr('fetcher_when_done'); ?>
                                        value="<?php echo htmlspecialchars($done_filing['folder']); ?>">
                                 <div class="form-text">A subfolder of the report mailbox's Inbox — created automatically the first time it's needed.</div>
+                                    <?php echo dmarc_settings_lock_note('fetcher_when_done'); ?>
                             </div>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="fetcher_when_failed_action" class="form-label">After Failed Processing</label>
-                                <select class="form-select" id="fetcher_when_failed_action" name="fetcher_when_failed_action">
+                                <select class="form-select" id="fetcher_when_failed_action" name="fetcher_when_failed_action"<?php echo dmarc_settings_lock_attr('fetcher_when_failed', true); ?>>
                                     <option value="mark_seen"<?php echo $failed_filing['action'] === 'mark_seen' ? ' selected' : ''; ?>>Mark as seen</option>
                                     <option value="delete"<?php echo $failed_filing['action'] === 'delete' ? ' selected' : ''; ?>>Move to Trash</option>
                                     <option value="move_to"<?php echo $failed_filing['action'] === 'move_to' ? ' selected' : ''; ?>>Move to folder</option>
@@ -713,9 +721,10 @@ include '../inc/header.php';
                             </div>
                             <div class="mb-3" id="fetcher_when_failed_folder_wrap">
                                 <label for="fetcher_when_failed_folder" class="form-label">Folder Name</label>
-                                <input type="text" class="form-control" id="fetcher_when_failed_folder" name="fetcher_when_failed_folder"
+                                <input type="text" class="form-control" id="fetcher_when_failed_folder" name="fetcher_when_failed_folder"<?php echo dmarc_settings_lock_attr('fetcher_when_failed'); ?>
                                        value="<?php echo htmlspecialchars($failed_filing['folder']); ?>">
                                 <div class="form-text">A subfolder of the report mailbox's Inbox — created automatically the first time it's needed.</div>
+                                <?php echo dmarc_settings_lock_note('fetcher_when_failed'); ?>
                             </div>
                         </div>
                     </div>
@@ -750,25 +759,28 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="ms_tenant_id" class="form-label">Directory (Tenant) ID</label>
-                                <input type="text" class="form-control" id="ms_tenant_id" name="ms_tenant_id"
+                                <input type="text" class="form-control" id="ms_tenant_id" name="ms_tenant_id"<?php echo dmarc_settings_lock_attr('ms_tenant_id'); ?>
                                        value="<?php echo htmlspecialchars($settings['ms_tenant_id']); ?>" placeholder="00000000-0000-0000-0000-000000000000">
                             </div>
+                                    <?php echo dmarc_settings_lock_note('ms_tenant_id'); ?>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="ms_client_id" class="form-label">Application (Client) ID</label>
-                                <input type="text" class="form-control" id="ms_client_id" name="ms_client_id"
+                                <input type="text" class="form-control" id="ms_client_id" name="ms_client_id"<?php echo dmarc_settings_lock_attr('ms_client_id'); ?>
                                        value="<?php echo htmlspecialchars($settings['ms_client_id']); ?>" placeholder="00000000-0000-0000-0000-000000000000">
                             </div>
+                                    <?php echo dmarc_settings_lock_note('ms_client_id'); ?>
                         </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="ms_client_secret" class="form-label">Client Secret Value</label>
-                                <input type="password" class="form-control" id="ms_client_secret" name="ms_client_secret"
+                                <input type="password" class="form-control" id="ms_client_secret" name="ms_client_secret"<?php echo dmarc_settings_lock_attr('ms_client_secret'); ?>
                                        value="" autocomplete="new-password" placeholder="Leave blank to keep current secret">
                                 <div class="form-text"><?php echo $secret_set['ms_client_secret'] ? 'A client secret is currently set. ' : 'No client secret is currently set. '; ?>Enter a new one only to change it.</div>
+                                    <?php echo dmarc_settings_lock_note('ms_client_secret'); ?>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -795,9 +807,10 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="ms_mailbox_address" class="form-label">Report Mailbox Address (optional)</label>
-                                <input type="text" class="form-control" id="ms_mailbox_address" name="ms_mailbox_address"
+                                <input type="text" class="form-control" id="ms_mailbox_address" name="ms_mailbox_address"<?php echo dmarc_settings_lock_attr('ms_mailbox_address'); ?>
                                        value="<?php echo htmlspecialchars($settings['ms_mailbox_address']); ?>" placeholder="dmarc@yourcompany.com">
                                 <div class="form-text">Leave blank to read the signed-in user's own mailbox. To read a <strong>shared mailbox</strong> instead, enter its address here and sign in as a user who has access to it (for example Full Access, granted in the Exchange admin center). The shared mailbox itself never signs in.</div>
+                                    <?php echo dmarc_settings_lock_note('ms_mailbox_address'); ?>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -826,16 +839,18 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="google_client_id" class="form-label">Client ID</label>
-                                <input type="text" class="form-control" id="google_client_id" name="google_client_id"
+                                <input type="text" class="form-control" id="google_client_id" name="google_client_id"<?php echo dmarc_settings_lock_attr('google_client_id'); ?>
                                        value="<?php echo htmlspecialchars($settings['google_client_id']); ?>" placeholder="1234567890-abc123.apps.googleusercontent.com">
                             </div>
+                                    <?php echo dmarc_settings_lock_note('google_client_id'); ?>
                         </div>
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="google_client_secret" class="form-label">Client Secret</label>
-                                <input type="password" class="form-control" id="google_client_secret" name="google_client_secret"
+                                <input type="password" class="form-control" id="google_client_secret" name="google_client_secret"<?php echo dmarc_settings_lock_attr('google_client_secret'); ?>
                                        value="" autocomplete="new-password" placeholder="Leave blank to keep current secret">
                                 <div class="form-text"><?php echo $secret_set['google_client_secret'] ? 'A client secret is currently set. ' : 'No client secret is currently set. '; ?>Enter a new one only to change it.</div>
+                                    <?php echo dmarc_settings_lock_note('google_client_secret'); ?>
                             </div>
                         </div>
                     </div>
@@ -1061,24 +1076,27 @@ include '../inc/header.php';
                 <div class="card-body">
                     <div class="mb-3">
                         <label for="summary_subject" class="form-label">Subject Template</label>
-                        <input type="text" class="form-control" id="summary_subject" name="summary_subject"
+                        <input type="text" class="form-control" id="summary_subject" name="summary_subject"<?php echo dmarc_settings_lock_attr('summary_subject'); ?>
                                value="<?php echo htmlspecialchars($settings['summary_subject']); ?>" required>
                         <div class="form-text">Placeholders: <code>{period}</code>, <code>{start_date}</code>, <code>{end_date}</code>.</div>
+                                    <?php echo dmarc_settings_lock_note('summary_subject'); ?>
                     </div>
                     <div class="mb-3">
                         <label for="summary_no_reports_subject" class="form-label">No-Reports Subject Template</label>
-                        <input type="text" class="form-control" id="summary_no_reports_subject" name="summary_no_reports_subject"
+                        <input type="text" class="form-control" id="summary_no_reports_subject" name="summary_no_reports_subject"<?php echo dmarc_settings_lock_attr('summary_no_reports_subject'); ?>
                                value="<?php echo htmlspecialchars($settings['summary_no_reports_subject']); ?>" required>
                         <div class="form-text">Used when a summary run finds no reports in the window.</div>
+                                    <?php echo dmarc_settings_lock_note('summary_no_reports_subject'); ?>
                     </div>
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="summary_send_no_reports_notification"
-                                   name="summary_send_no_reports_notification" <?php echo $settings['summary_send_no_reports_notification'] ? 'checked' : ''; ?>>
+                                   name="summary_send_no_reports_notification"<?php echo dmarc_settings_lock_attr('summary_send_no_reports_notification', true); ?> <?php echo $settings['summary_send_no_reports_notification'] ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="summary_send_no_reports_notification">
                                 Send "No Reports" Notifications
                             </label>
                             <div class="form-text">Email recipients even when a summary window contains no reports.</div>
+                                    <?php echo dmarc_settings_lock_note('summary_send_no_reports_notification'); ?>
                         </div>
                     </div>
                 </div>
@@ -1128,9 +1146,10 @@ include '../inc/header.php';
                         <div class="col-md-6">
                             <div class="mb-3">
                                 <label for="geoip_download_base" class="form-label">GeoIP Download Base URL</label>
-                                <input type="url" class="form-control" id="geoip_download_base" name="geoip_download_base"
+                                <input type="url" class="form-control" id="geoip_download_base" name="geoip_download_base"<?php echo dmarc_settings_lock_attr('geoip_download_base'); ?>
                                        value="<?php echo htmlspecialchars($settings['geoip_download_base']); ?>" required>
                                 <div class="form-text">Mirror the GeoLite2 .mmdb files are downloaded from; the file names are appended to this base.</div>
+                                    <?php echo dmarc_settings_lock_note('geoip_download_base'); ?>
                             </div>
                         </div>
                     </div>
@@ -1146,23 +1165,26 @@ include '../inc/header.php';
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="debug_fetch_reports"
-                                   name="debug_fetch_reports" <?php echo $settings['debug_fetch_reports'] ? 'checked' : ''; ?>>
+                                   name="debug_fetch_reports"<?php echo dmarc_settings_lock_attr('debug_fetch_reports', true); ?> <?php echo $settings['debug_fetch_reports'] ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="debug_fetch_reports">Fetcher Debug Logging</label>
                         </div>
+                        <?php echo dmarc_settings_lock_note('debug_fetch_reports'); ?>
                     </div>
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="debug_summary_report"
-                                   name="debug_summary_report" <?php echo $settings['debug_summary_report'] ? 'checked' : ''; ?>>
+                                   name="debug_summary_report"<?php echo dmarc_settings_lock_attr('debug_summary_report', true); ?> <?php echo $settings['debug_summary_report'] ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="debug_summary_report">Summary Report Debug Logging</label>
                         </div>
+                        <?php echo dmarc_settings_lock_note('debug_summary_report'); ?>
                     </div>
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="debug_cleanup_reports"
-                                   name="debug_cleanup_reports" <?php echo $settings['debug_cleanup_reports'] ? 'checked' : ''; ?>>
+                                   name="debug_cleanup_reports"<?php echo dmarc_settings_lock_attr('debug_cleanup_reports', true); ?> <?php echo $settings['debug_cleanup_reports'] ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="debug_cleanup_reports">Cleanup Debug Logging</label>
                         </div>
+                        <?php echo dmarc_settings_lock_note('debug_cleanup_reports'); ?>
                     </div>
                 </div>
             </div>
@@ -1178,36 +1200,40 @@ include '../inc/header.php';
                     <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" id="turnstile_enabled"
-                                   name="turnstile_enabled" <?php echo $settings['turnstile_enabled'] ? 'checked' : ''; ?>>
+                                   name="turnstile_enabled"<?php echo dmarc_settings_lock_attr('turnstile_enabled', true); ?> <?php echo $settings['turnstile_enabled'] ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="turnstile_enabled">
                                 Enable CAPTCHA on the Login Form
                             </label>
                             <div class="form-text">Enforced only when enabled AND the selected provider's keys are both set.</div>
+                                    <?php echo dmarc_settings_lock_note('turnstile_enabled'); ?>
                         </div>
                     </div>
                     <div class="mb-3">
                         <label for="captcha_provider" class="form-label">CAPTCHA Provider</label>
-                        <select class="form-select" id="captcha_provider" name="captcha_provider">
+                        <select class="form-select" id="captcha_provider" name="captcha_provider"<?php echo dmarc_settings_lock_attr('captcha_provider', true); ?>>
                             <option value="turnstile" <?php echo $settings['captcha_provider'] === 'turnstile' ? 'selected' : ''; ?>>Cloudflare Turnstile</option>
                             <option value="recaptcha" <?php echo $settings['captcha_provider'] === 'recaptcha' ? 'selected' : ''; ?>>Google reCAPTCHA</option>
                         </select>
                     </div>
+                                    <?php echo dmarc_settings_lock_note('captcha_provider'); ?>
                     <div id="captcha-turnstile-keys">
                         <div class="form-text mb-2">Create a widget at dash.cloudflare.com &rarr; Turnstile for this panel's hostname.</div>
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="turnstile_site_key" class="form-label">Site Key</label>
-                                    <input type="text" class="form-control" id="turnstile_site_key" name="turnstile_site_key"
+                                    <input type="text" class="form-control" id="turnstile_site_key" name="turnstile_site_key"<?php echo dmarc_settings_lock_attr('turnstile_site_key'); ?>
                                            value="<?php echo htmlspecialchars($settings['turnstile_site_key']); ?>">
                                 </div>
+                                    <?php echo dmarc_settings_lock_note('turnstile_site_key'); ?>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="turnstile_secret_key" class="form-label">Secret Key</label>
-                                    <input type="password" class="form-control" id="turnstile_secret_key" name="turnstile_secret_key"
+                                    <input type="password" class="form-control" id="turnstile_secret_key" name="turnstile_secret_key"<?php echo dmarc_settings_lock_attr('turnstile_secret_key'); ?>
                                            value="" autocomplete="new-password" placeholder="Leave blank to keep current secret key">
                                     <div class="form-text"><?php echo $secret_set['turnstile_secret_key'] ? 'A secret key is currently set. ' : 'No secret key is currently set. '; ?>Enter a new one only to change it.</div>
+                                    <?php echo dmarc_settings_lock_note('turnstile_secret_key'); ?>
                                 </div>
                             </div>
                         </div>
@@ -1218,16 +1244,18 @@ include '../inc/header.php';
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="recaptcha_site_key" class="form-label">Site Key</label>
-                                    <input type="text" class="form-control" id="recaptcha_site_key" name="recaptcha_site_key"
+                                    <input type="text" class="form-control" id="recaptcha_site_key" name="recaptcha_site_key"<?php echo dmarc_settings_lock_attr('recaptcha_site_key'); ?>
                                            value="<?php echo htmlspecialchars($settings['recaptcha_site_key']); ?>">
                                 </div>
+                                    <?php echo dmarc_settings_lock_note('recaptcha_site_key'); ?>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="recaptcha_secret_key" class="form-label">Secret Key</label>
-                                    <input type="password" class="form-control" id="recaptcha_secret_key" name="recaptcha_secret_key"
+                                    <input type="password" class="form-control" id="recaptcha_secret_key" name="recaptcha_secret_key"<?php echo dmarc_settings_lock_attr('recaptcha_secret_key'); ?>
                                            value="" autocomplete="new-password" placeholder="Leave blank to keep current secret key">
                                     <div class="form-text"><?php echo $secret_set['recaptcha_secret_key'] ? 'A secret key is currently set. ' : 'No secret key is currently set. '; ?>Enter a new one only to change it.</div>
+                                    <?php echo dmarc_settings_lock_note('recaptcha_secret_key'); ?>
                                 </div>
                             </div>
                         </div>

@@ -13,11 +13,10 @@ if (!hasAdminPermission('manage_settings')) {
 
 // Security check - only allow specific log files
 $allowed_logs = [
-    'php_errors.log' => 'PHP Errors',
     'fetch_reports.log' => 'Fetch Reports',
     'cleanup_reports.log' => 'Cleanup Reports',
     'summary_reports.log' => 'Summary Reports',
-    'geoip_update.log' => 'GeoIP Updates'
+    'geoip.log' => 'GeoIP Updates'
 ];
 
 $log = $_GET['log'] ?? '';

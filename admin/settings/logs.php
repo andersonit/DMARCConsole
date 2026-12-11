@@ -17,11 +17,10 @@ $page_description = 'View raw system log files';
 
 // Security check - only allow specific log files
 $allowed_logs = [
-    'php_errors.log' => 'PHP Errors',
     'fetch_reports.log' => 'Fetch Reports',
     'cleanup_reports.log' => 'Cleanup Reports',
     'summary_reports.log' => 'Summary Reports',
-    'geoip_update.log' => 'GeoIP Updates'
+    'geoip.log' => 'GeoIP Updates'
 ];
 
 $logs_dir = __DIR__ . '/../../logs/';
@@ -34,23 +33,24 @@ if ($selected_log && !array_key_exists($selected_log, $allowed_logs)) {
     $selected_log = '';
 }
 
-// Get available log files
+// All four system logs are always listed; a missing file simply has
+// no entries yet (e.g. GeoIP before its first run).
 $available_logs = [];
 foreach ($allowed_logs as $filename => $title) {
     $filepath = $logs_dir . $filename;
-    if (file_exists($filepath)) {
-        $available_logs[$filename] = [
-            'title' => $title,
-            'size' => filesize($filepath),
-            'modified' => filemtime($filepath)
-        ];
-    }
+    $exists = file_exists($filepath);
+    $available_logs[$filename] = [
+        'title' => $title,
+        'exists' => $exists,
+        'size' => $exists ? filesize($filepath) : 0,
+        'modified' => $exists ? filemtime($filepath) : null
+    ];
 }
 
 // Read log content if a log is selected
 $log_content = '';
 $total_lines = 0;
-if ($selected_log && isset($available_logs[$selected_log])) {
+if ($selected_log && isset($available_logs[$selected_log]) && $available_logs[$selected_log]['exists']) {
     $filepath = $logs_dir . $selected_log;
     
     if (file_exists($filepath) && is_readable($filepath)) {
@@ -90,8 +90,8 @@ include '../inc/header.php';
                             <?php foreach ($available_logs as $filename => $info): ?>
                                 <option value="<?php echo htmlspecialchars($filename); ?>" 
                                         <?php echo $selected_log === $filename ? 'selected' : ''; ?>>
-                                    <?php echo htmlspecialchars($info['title']); ?> 
-                                    (<?php echo formatBytes($info['size']); ?>)
+                                    <?php echo htmlspecialchars($info['title']); ?>
+                                    (<?php echo $info['exists'] ? formatBytes($info['size']) : 'no entries yet'; ?>)
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -135,13 +135,6 @@ include '../inc/header.php';
             <div class="card">
                 <div class="card-body">
                     <div class="row">
-                        <?php if (empty($available_logs)): ?>
-                            <div class="col-12 text-center">
-                                <i class="bi bi-file-earmark-text fs-1 text-muted"></i>
-                                <h5 class="mt-3 text-muted">No log files found</h5>
-                                <p class="text-muted">No log files are available in the logs directory.</p>
-                            </div>
-                        <?php else: ?>
                             <?php foreach ($available_logs as $filename => $info): ?>
                                 <div class="col-md-6 col-lg-4 mb-3">
                                     <div class="card h-100">
@@ -150,6 +143,7 @@ include '../inc/header.php';
                                                 <i class="bi bi-file-earmark-text me-2"></i>
                                                 <?php echo htmlspecialchars($info['title']); ?>
                                             </h6>
+                                            <?php if ($info['exists']): ?>
                                             <p class="card-text">
                                                 <small class="text-muted">
                                                     <strong>Size:</strong> <?php echo formatBytes($info['size']); ?><br>
@@ -159,11 +153,13 @@ include '../inc/header.php';
                                             <a href="?log=<?php echo urlencode($filename); ?>" class="btn btn-primary btn-sm">
                                                 View Log
                                             </a>
+                                            <?php else: ?>
+                                            <p class="card-text"><small class="text-muted">No entries yet.</small></p>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
-                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -179,9 +175,11 @@ include '../inc/header.php';
                             <?php echo htmlspecialchars($available_logs[$selected_log]['title']); ?>
                         </h5>
                         <small class="text-white-50">
-                            Total lines: <?php echo number_format($total_lines); ?> | 
+                            <?php if ($available_logs[$selected_log]['exists']): ?>
+                            Total lines: <?php echo number_format($total_lines); ?> |
                             File size: <?php echo formatBytes($available_logs[$selected_log]['size']); ?> |
                             Last modified: <?php echo date('M j, Y g:i A', $available_logs[$selected_log]['modified']); ?>
+                            <?php else: ?>No entries yet.<?php endif; ?>
                         </small>
                     </div>
                     <div class="d-flex gap-2">
@@ -199,7 +197,9 @@ include '../inc/header.php';
                         <div class="text-center p-4">
                             <i class="bi bi-file-earmark fs-1 text-muted"></i>
                             <p class="text-muted mt-2">
-                                <?php if ($search): ?>
+                                <?php if (!$available_logs[$selected_log]['exists']): ?>
+                                    No entries yet.
+                                <?php elseif ($search): ?>
                                     No log entries found matching "<?php echo htmlspecialchars($search); ?>".
                                 <?php else: ?>
                                     Log file is empty or could not be read.

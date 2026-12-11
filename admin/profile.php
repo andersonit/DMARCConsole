@@ -12,11 +12,13 @@ $page_actions = [];
 
 $message = '';
 $message_type = '';
+$message_persistent = false;
 
 // Forced password change: explain why the admin landed on this page.
 if (!empty($_SESSION['admin_must_change_password']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $message = 'You must change your temporary password before you can use the rest of the panel. Use the Change Password form below.';
-    $message_type = 'warning';
+    $message_type = 'danger';
+    $message_persistent = true;
 }
 
 // Backup codes generated during this request (shown exactly once)
@@ -96,8 +98,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new Exception('New passwords do not match.');
                     }
                     
-                    if (strlen($new_password) < 8) {
-                        throw new Exception('New password must be at least 8 characters long.');
+                    // Complexity policy mirrors the client area:
+                    // 12+ chars with upper, lower, digit and symbol.
+                    $password_rules = [
+                        'at least 12 characters' => strlen($new_password) >= 12,
+                        'an uppercase letter' => (bool)preg_match('/[A-Z]/', $new_password),
+                        'a lowercase letter' => (bool)preg_match('/[a-z]/', $new_password),
+                        'a digit' => (bool)preg_match('/[0-9]/', $new_password),
+                        'a symbol' => (bool)preg_match('/[^A-Za-z0-9]/', $new_password),
+                    ];
+                    $password_missing = array_keys(array_filter($password_rules, function ($ok) { return !$ok; }));
+                    if ($password_missing) {
+                        throw new Exception('New password must contain ' . implode(', ', $password_missing) . '.');
                     }
                     
                     // Verify current password
@@ -263,6 +275,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (Exception $e) {
         $message = $e->getMessage();
         $message_type = 'danger';
+        if (!empty($_SESSION['admin_must_change_password'])) {
+            $message_persistent = true;
+        }
     }
 }
 
@@ -319,9 +334,11 @@ include 'inc/header.php';
 <div id="alert-container"></div>
 
 <?php if ($message): ?>
-<div class="alert alert-<?php echo htmlspecialchars($message_type ?: 'info'); ?> alert-dismissible fade show alert-auto-dismiss" role="alert">
+<div class="alert alert-<?php echo htmlspecialchars($message_type ?: 'info'); ?><?php echo $message_persistent ? ' alert-persistent' : ' alert-dismissible fade show alert-auto-dismiss'; ?>" role="alert">
     <?php echo htmlspecialchars($message); ?>
+    <?php if (!$message_persistent): ?>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <?php endif; ?>
 </div>
 <?php endif; ?>
 
@@ -403,8 +420,14 @@ include 'inc/header.php';
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label for="new_password" class="form-label">New Password</label>
-                                    <input type="password" class="form-control" id="new_password" name="new_password" required>
-                                    <div class="form-text">Must be at least 8 characters long.</div>
+                                    <input type="password" class="form-control" id="new_password" name="new_password" required autocomplete="new-password">
+                                    <ul class="list-unstyled small mt-2 mb-0" id="passwordChecklist">
+                                        <li data-rule="length"><i class="bi bi-circle me-1"></i>At least 12 characters</li>
+                                        <li data-rule="upper"><i class="bi bi-circle me-1"></i>An uppercase letter</li>
+                                        <li data-rule="lower"><i class="bi bi-circle me-1"></i>A lowercase letter</li>
+                                        <li data-rule="digit"><i class="bi bi-circle me-1"></i>A digit</li>
+                                        <li data-rule="symbol"><i class="bi bi-circle me-1"></i>A symbol</li>
+                                    </ul>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -758,6 +781,29 @@ document.addEventListener('DOMContentLoaded', function() {
     
     newPassword.addEventListener('input', validatePasswords);
     confirmPassword.addEventListener('input', validatePasswords);
+
+    // Live password-complexity checklist (mirrors the server policy).
+    const checklist = document.getElementById('passwordChecklist');
+    function updateChecklist() {
+        if (!checklist) return;
+        const v = newPassword.value;
+        const rules = {
+            length: v.length >= 12,
+            upper: /[A-Z]/.test(v),
+            lower: /[a-z]/.test(v),
+            digit: /[0-9]/.test(v),
+            symbol: /[^A-Za-z0-9]/.test(v)
+        };
+        checklist.querySelectorAll('[data-rule]').forEach(function (li) {
+            const ok = !!rules[li.getAttribute('data-rule')];
+            li.classList.toggle('text-success', ok);
+            li.classList.toggle('text-muted', !ok);
+            const icon = li.querySelector('i');
+            if (icon) icon.className = 'bi me-1 ' + (ok ? 'bi-check-circle-fill' : 'bi-circle');
+        });
+    }
+    newPassword.addEventListener('input', updateChecklist);
+    updateChecklist();
     
     // Clear forms after successful submission
     <?php if ($message_type === 'success'): ?>

@@ -326,6 +326,11 @@ function saveTlsStsStatus(mysqli $conn, int $dom_id, ?string $tlsRptRecord, int 
 
 function getDmarcReportAddress(mysqli $conn): string
 {
+    // Environment-pinned value wins (hosted provisioning sets
+    // DMARC_DMARC_REPORT_EMAIL); the resolver is loaded by bootstrap.
+    if (function_exists('dmarc_is_env_overridden') && dmarc_is_env_overridden('dmarc_report_email')) {
+        return trim((string)dmarc_resolve_key('dmarc_report_email', dmarc_load_db_settings($conn)));
+    }
     $stmt = $conn->prepare("SELECT setting_value FROM admin_settings WHERE setting_key = 'dmarc_report_email'");
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
