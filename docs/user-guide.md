@@ -90,6 +90,12 @@ domain checkmarks narrow that set further for this one send.
 The rail on the right lists recent sends. If nobody received anything,
 check the recipient is enabled and verified on the Recipients page.
 
+The email itself carries the period's totals for each domain and a
+per-sender breakdown, with the same plain-language diagnoses as the
+panel:
+
+![Daily summary email](images/summary-email.png)
+
 ### TLS Reports and Forensic Reports
 
 **TLS Reports** lists the SMTP TLS reports (TLS-RPT) from receiving
