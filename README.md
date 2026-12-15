@@ -23,6 +23,8 @@ DMARCConsole is free software, licensed under the **GNU Affero General Public Li
 
 Full documentation — requirements, the browser-based installer, configuration, and a manual-installation appendix — is published at <https://dmarcconsole.com/docs/> (source in [`docs/`](docs/) in this repository). In brief: the codebase expects PHP 8.x with MariaDB/MySQL, an IMAP mailbox that receives your domains' DMARC reports, and cron entries for the report fetcher, summary sender, cleanup, and GeoIP updater (see `backend/cron_examples.txt`).
 
+A prebuilt Docker image is also published at `ghcr.io/andersonit/dmarcconsole`: with the included Compose file, `docker compose up -d` pulls it and starts the stack — no local build needed. See [DOCKER.md](DOCKER.md) or the [Docker installation guide](https://dmarcconsole.com/docs/docker/).
+
 ## Credits
 
 Created and maintained by Colin Anderson (Neowyze Technologies).

@@ -7,6 +7,11 @@ server configuration.
 
 ## Quick start
 
+You do not need to clone the repository: the Compose file is
+self-contained, so downloading just `docker-compose.yml` is enough —
+`docker compose up -d` pulls the published image
+(`ghcr.io/andersonit/dmarcconsole`) instead of building locally.
+
 1. Edit `docker-compose.yml` and change every password in it (the
    database passwords must match in the `app` and `db` services).
 2. Start the stack:
@@ -49,9 +54,14 @@ web setup wizard. Every later start is a no-op check.
 ## Updating
 
 ```sh
-docker compose build app
+docker compose pull
 docker compose up -d
 ```
+
+That fetches the newest published image and restarts the stack on it.
+If you build from source instead (see the comments in
+`docker-compose.yml`), update with `git pull`, then
+`docker compose build app` and `docker compose up -d`.
 
 Database upgrades between releases follow the numbered migrations in
 `db/migrations/`, as described in the Upgrading guide.

@@ -1,7 +1,8 @@
 # DMARCConsole — standalone Docker stack: the app plus its own MariaDB.
 #
 #   1. Change every password below (they must match in both services).
-#   2. docker compose up -d
+#   2. docker compose up -d — this pulls the published image from
+#      GHCR; no local build is needed.
 #   3. Open http://localhost:8080 and sign in with DMARC_ADMIN_USER /
 #      DMARC_ADMIN_PASSWORD, then change the password and enable MFA.
 #
@@ -13,8 +14,12 @@
 
 services:
   app:
-    build: .
-    image: dmarcconsole:latest
+    image: ghcr.io/andersonit/dmarcconsole:latest
+    # Building from source instead: uncomment the build line below and
+    # change the image name above back to dmarcconsole:latest. (With a
+    # build section present, Compose builds locally and tags the result
+    # with the image name instead of pulling it.)
+    # build: .
     ports:
       - "8080:80"
     environment:

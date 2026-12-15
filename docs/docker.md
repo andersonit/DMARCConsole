@@ -28,6 +28,20 @@ cd DMARCConsole
 
 The `Dockerfile` and `docker-compose.yml` are in the repository root.
 
+**Or skip the clone.** The Compose file is self-contained — nothing
+else from the repository is needed to run the published image — so
+you can download just it:
+
+```sh
+curl -O https://raw.githubusercontent.com/andersonit/DMARCConsole/main/docker-compose.yml
+```
+
+`docker compose up -d` then pulls the prebuilt image
+(`ghcr.io/andersonit/dmarcconsole`) rather than building from source.
+Clone the repository only if you want to build the image yourself
+(the comments in `docker-compose.yml` explain how to switch it to a
+local build).
+
 ## 2. Configure the stack
 
 Open `docker-compose.yml` and set the values for your install. Every
@@ -47,8 +61,9 @@ password in the file is a placeholder — change all of them.
 docker compose up -d
 ```
 
-On the first start, the application container waits for the database,
-then installs itself:
+On the first start, Compose pulls the published application image
+and MariaDB; the application container then waits for the database
+and installs itself:
 
 - imports the database schema and seed data,
 - creates the first administrator from the `DMARC_ADMIN_*` values,
@@ -108,6 +123,14 @@ Open the URL from `DMARC_APP_URL` (for example
   comes up with current data.
 
 ## Updating
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+That pulls the newest published image and restarts the stack on it.
+If you build the image from source instead, update with:
 
 ```sh
 git pull
