@@ -3,7 +3,7 @@
  * Admin Domain Management - DNS Check
  *
  * Live SPF / DKIM / DMARC check for a single monitored domain.
- * Ported from the retired public dns-checker.php (spoofmon.com.bak),
+ * Ported from the retired public dns-checker.php,
  * adapted to the single-admin panel: no cust_id (dropped in Phase 2),
  * domain comes from ?id=N instead of a picker form.
  */

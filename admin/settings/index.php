@@ -429,12 +429,12 @@ try {
 $defaults = [
     'site_name' => 'DMARCConsole',
     'site_logo_url' => '',
-    'admin_email' => 'admin@spoofmon.com',
+    'admin_email' => 'admin@example.com',
     'dmarc_report_email' => '',
     'session_timeout' => 14400, // 4 hours
     'items_per_page' => 25,
     'enable_email_notifications' => true,
-    'global_notification_email' => 'admin@spoofmon.com',
+    'global_notification_email' => 'admin@example.com',
     'notifications_system_errors' => true,
     'notifications_security_events' => true,
     'notifications_daily_summaries' => false,

@@ -17,7 +17,7 @@
  *   php backend/update_geoip_databases.php --force --quiet
  * 
  * Recommended cron job (weekly updates):
- *   0 2 * * 0 cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet
+ *   0 2 * * 0 cd /var/www/dmarcconsole && php backend/update_geoip_databases.php --quiet
  */
 
 // Set server timezone for consistent logging
@@ -432,7 +432,7 @@ for ($i = 1; $i < $argc; $i++) {
         echo "  php backend/update_geoip_databases.php\n";
         echo "  php backend/update_geoip_databases.php --force --quiet\n\n";
         echo "Recommended cron job (weekly updates):\n";
-        echo "  0 2 * * 0 cd /var/www/spoofmon.com && php backend/update_geoip_databases.php --quiet\n";
+        echo "  0 2 * * 0 cd /var/www/dmarcconsole && php backend/update_geoip_databases.php --quiet\n";
         exit(0);
     }
 }

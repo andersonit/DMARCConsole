@@ -700,10 +700,10 @@ function getGlobalNotificationEmail() {
             $stmt->execute();
             $result = $stmt->fetchColumn();
             
-            return $result ?: 'admin@spoofmon.com'; // Default fallback
+            return $result ?: 'admin@example.com'; // Default fallback
         } catch (Exception $e) {
             error_log("Failed to get global notification email: " . $e->getMessage());
-            return 'admin@spoofmon.com';
+            return 'admin@example.com';
         }
     } else if (isset($conn)) {
         try {
@@ -722,17 +722,17 @@ function getGlobalNotificationEmail() {
             $stmt->execute();
             $result = $stmt->get_result();
             if ($row = $result->fetch_assoc()) {
-                return $row['setting_value'] ?: 'admin@spoofmon.com';
+                return $row['setting_value'] ?: 'admin@example.com';
             }
             
-            return 'admin@spoofmon.com';
+            return 'admin@example.com';
         } catch (Exception $e) {
             error_log("Failed to get global notification email: " . $e->getMessage());
-            return 'admin@spoofmon.com';
+            return 'admin@example.com';
         }
     }
     
-    return 'admin@spoofmon.com';
+    return 'admin@example.com';
 }
 
 /**

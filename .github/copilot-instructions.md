@@ -1,8 +1,8 @@
-# AI Coding Instructions for SpoofMon DMARC Reporting Service
+# AI Coding Instructions for DMARCConsole DMARC Reporting Service
 
 ## Architecture Overview
 
-SpoofMon is a **dual-architecture** DMARC reporting platform with clear separation between customer-facing and administrative interfaces:
+DMARCConsole is a **dual-architecture** DMARC reporting platform with clear separation between customer-facing and administrative interfaces:
 
 ### Core Components
 - **Customer Portal** (`/public/`) - Customer registration, domain management, report viewing
@@ -25,7 +25,7 @@ SpoofMon is a **dual-architecture** DMARC reporting platform with clear separati
 ## Critical Development Workflows
 
 ### Database Schema Management
-- **Migration files:** Use `db/spoofmon_admin_panel_migration.sql` as template
+- **Migration files:** Use the numbered files in `db/migrations/` as templates
 - **Smart migrations:** Always check column existence before ALTER TABLE
 - **Core tables:** `dmarc_customers`, `dmarc_domains`, `dmarc_reports`, `dmarc_rptrecords`
 - **Admin tables:** All prefixed with `admin_*`, linked via foreign keys
@@ -113,7 +113,7 @@ php backend/cleanup_reports.php --reports-only
 ### Database Operations
 ```bash
 # Apply admin panel migration
-mysql -u user -p database < db/spoofmon_admin_panel_migration.sql
+mysql -u user -p database < db/migrations/001_api_tokens.sql
 
 # Create test admin user
 php create_test_admin.php
