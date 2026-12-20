@@ -5,9 +5,22 @@
  * This script fetches DMARC reports from IMAP mailboxes and processes them into the database.
  * Designed to be run via cron job.
  * 
- * Usage: php backend/fetch_reports.php
+ * Usage: php backend/fetch_reports.php [--file <report.xml>] [--dir <directory>]
  * 
- * Options: None (no command-line options available)
+ * Options:
+ *   (none)          Fetch from the configured ingestion source (IMAP,
+ *                   Microsoft 365 or Gmail), as run from cron.
+ *   --file <path>   Import a single DMARC aggregate report file instead
+ *                   of fetching. Repeatable.
+ *   --dir <path>    Import every supported report file in a directory
+ *                   (bulk import of historical reports, e.g. when
+ *                   migrating from another DMARC tool). Repeatable.
+ *   --help          Show usage and exit.
+ *
+ * Imported files go through the exact same processing as mailbox-fetched
+ * attachments — same decompression (.xml, .gz, .zip), same domain check,
+ * same duplicate detection — so re-importing a report that is already in
+ * the database is a no-op, exactly like re-fetching the same email.
  * 
  * Debug mode can be enabled in config/conf.php by setting $debug['fetch_reports'] = true;
  * See backend/README.md for complete documentation and cron job examples.
@@ -123,6 +136,173 @@ class DmarcReportFetcher {
         $this->log("DMARC report fetcher completed.");
     }
     
+    /**
+     * Parse the file-import command-line options.
+     *
+     * Returns null when no arguments were given (the caller then runs
+     * the normal mailbox fetch, exactly as cron does). Otherwise returns
+     * ['files' => [...], 'dirs' => [...], 'help' => bool]. Throws
+     * InvalidArgumentException on an unknown option or a missing value,
+     * so a typo can never silently turn into a mailbox fetch.
+     */
+    public static function parseImportArgs(array $args) {
+        if (empty($args)) {
+            return null;
+        }
+        $options = ['files' => [], 'dirs' => [], 'help' => false];
+        $count = count($args);
+        for ($i = 0; $i < $count; $i++) {
+            $arg = $args[$i];
+            if ($arg === '--help' || $arg === '-h') {
+                $options['help'] = true;
+            } elseif ($arg === '--file' || $arg === '--dir') {
+                if ($i + 1 >= $count) {
+                    throw new InvalidArgumentException("Option $arg requires a path argument.");
+                }
+                $options[$arg === '--file' ? 'files' : 'dirs'][] = $args[++$i];
+            } elseif (strpos($arg, '--file=') === 0) {
+                $options['files'][] = substr($arg, 7);
+            } elseif (strpos($arg, '--dir=') === 0) {
+                $options['dirs'][] = substr($arg, 6);
+            } else {
+                throw new InvalidArgumentException("Unknown option: $arg");
+            }
+        }
+        return $options;
+    }
+
+    /**
+     * Usage text for the command-line modes.
+     */
+    public static function importUsage() {
+        return "Usage: php backend/fetch_reports.php [--file <report.xml>] [--dir <directory>]\n"
+            . "\n"
+            . "With no options, fetches DMARC reports from the configured ingestion\n"
+            . "source (IMAP, Microsoft 365 or Gmail), as run from cron.\n"
+            . "\n"
+            . "Options:\n"
+            . "  --file <path>   Import a single DMARC aggregate report file (.xml, .gz or .zip). Repeatable.\n"
+            . "  --dir <path>    Import every supported report file in a directory. Repeatable.\n"
+            . "  --help          Show this usage text.\n";
+    }
+
+    /**
+     * File import mode: feed local DMARC aggregate report files through
+     * the same processing path as mailbox-fetched attachments.
+     *
+     * Prints one result line per file plus a summary, and returns the
+     * process exit code: 1 when nothing could be imported at all (no
+     * files found, or every file failed), 0 otherwise — a batch that
+     * imported some reports, or found only duplicates, did its job.
+     */
+    public function runImport(array $options) {
+        $this->log("Starting DMARC report file import...");
+
+        $files = $options['files'];
+        foreach ($options['dirs'] as $dir) {
+            if (!is_dir($dir)) {
+                $this->logError("Import directory not found: $dir");
+                continue;
+            }
+            $entries = scandir($dir);
+            if ($entries === false) {
+                $this->logError("Cannot read import directory: $dir");
+                continue;
+            }
+            sort($entries);
+            foreach ($entries as $entry) {
+                $path = $dir . DIRECTORY_SEPARATOR . $entry;
+                if (is_file($path) && preg_match('/\.(xml|gz|gzip|zip)$/i', $entry)) {
+                    $files[] = $path;
+                }
+            }
+        }
+
+        if (empty($files)) {
+            $this->logError("No report files found to import.");
+            return 1;
+        }
+
+        $imported = 0;
+        $duplicates = 0;
+        $failed = 0;
+        foreach ($files as $file) {
+            $outcome = $this->importReportFile($file);
+            $name = basename($file);
+            if ($outcome['status'] === 'imported') {
+                $imported++;
+                echo "$name: imported\n";
+                $this->log("File import: $file -> imported");
+            } elseif ($outcome['status'] === 'duplicate') {
+                $duplicates++;
+                echo "$name: duplicate-skipped (report already in database)\n";
+                $this->log("File import: $file -> duplicate, skipped");
+            } else {
+                $failed++;
+                echo "$name: FAILED ({$outcome['reason']})\n";
+                $this->log("File import: $file -> failed ({$outcome['reason']})");
+            }
+        }
+
+        $total = count($files);
+        echo "Import complete: $imported imported, $duplicates duplicate-skipped, $failed failed (of $total files).\n";
+        $this->log("File import completed: $imported imported, $duplicates duplicate-skipped, $failed failed (of $total files).");
+
+        return ($failed === $total) ? 1 : 0;
+    }
+
+    /**
+     * Import one report file through the shared processing path.
+     *
+     * Builds the same attachment array the mailbox extractors produce
+     * (filename / data / type / size) and hands it to
+     * processDmarcReport(), so decompression, the domain check and
+     * duplicate detection behave exactly as they do for a fetched
+     * email. Stored reports carry no mailbox attribution in the schema
+     * — a report is identified by its own org name and report ID — so
+     * imported reports need (and get) no separate source marker; the
+     * import itself is recorded in the fetch log by runImport().
+     *
+     * Returns ['status' => 'imported'|'duplicate'|'failed',
+     *           'reason' => string] ('reason' only for 'failed').
+     */
+    private function importReportFile($path) {
+        if (!is_file($path) || !is_readable($path)) {
+            return ['status' => 'failed', 'reason' => 'file not found or not readable'];
+        }
+        $data = file_get_contents($path);
+        if ($data === false) {
+            return ['status' => 'failed', 'reason' => 'could not read file'];
+        }
+
+        // MIME-style subtype from the extension, matching the values
+        // the IMAP extractor and the MIME parser put in 'type'.
+        $typeByExtension = ['xml' => 'xml', 'zip' => 'zip', 'gz' => 'gzip', 'gzip' => 'gzip'];
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $attachment = [
+            'filename' => basename($path),
+            'data' => $data,
+            'type' => $typeByExtension[$extension] ?? '',
+            'size' => strlen($data)
+        ];
+
+        if (!$this->isDmarcReport($attachment)) {
+            return ['status' => 'failed', 'reason' => 'not a DMARC aggregate report file'];
+        }
+
+        $result = $this->processDmarcReport($attachment);
+        if ($result === 'success') {
+            return ['status' => 'imported'];
+        }
+        if ($result === 'duplicate') {
+            return ['status' => 'duplicate'];
+        }
+        if ($result === 'domain_not_found') {
+            return ['status' => 'failed', 'reason' => 'domain not found in database'];
+        }
+        return ['status' => 'failed', 'reason' => 'processing failed (see log for details)'];
+    }
+
     /**
      * Get mailbox configurations from conf.php
      */
@@ -281,7 +461,7 @@ class DmarcReportFetcher {
             foreach ($attachments as $attachment) {
                 if ($this->isDmarcReport($attachment)) {
                     $result = $this->processDmarcReport($attachment);
-                    if ($result === 'success') {
+                    if ($result === 'success' || $result === 'duplicate') {
                         $hasValidReport = true;
                     } elseif ($result === 'domain_not_found') {
                         $this->log("Domain not found for report, processing as failed");
@@ -398,7 +578,7 @@ class DmarcReportFetcher {
             foreach ($attachments as $attachment) {
                 if ($this->isDmarcReport($attachment)) {
                     $result = $this->processDmarcReport($attachment);
-                    if ($result === 'success') {
+                    if ($result === 'success' || $result === 'duplicate') {
                         $hasValidReport = true;
                     } elseif ($result === 'domain_not_found') {
                         $this->log("Domain not found for report, processing as failed");
@@ -839,7 +1019,11 @@ class DmarcReportFetcher {
             // Check if report already exists
             if ($this->reportExists($reportMetadata['report_id'], $reportMetadata['org_name'])) {
                 $this->log("Report already exists: " . $reportMetadata['report_id']);
-                return 'success'; // Still consider it successful since domain exists
+                // 'duplicate' is success-equivalent for the mailbox
+                // callers (the message is filed as done, exactly as
+                // before); the distinct value exists so the file-import
+                // mode can report the file as duplicate-skipped.
+                return 'duplicate';
             }
             
             // Save report to database
@@ -1503,8 +1687,22 @@ class DmarcReportFetcher {
 
 // Run the fetcher
 try {
+    // File import mode (--file / --dir) bypasses the mailbox sources
+    // and feeds local report files through the same processing path.
+    // With no options the script behaves exactly as before.
+    $importOptions = DmarcReportFetcher::parseImportArgs(array_slice($argv ?? [], 1));
+    if ($importOptions !== null && !empty($importOptions['help'])) {
+        echo DmarcReportFetcher::importUsage();
+        exit(0);
+    }
     $fetcher = new DmarcReportFetcher();
+    if ($importOptions !== null) {
+        exit($fetcher->runImport($importOptions));
+    }
     $fetcher->run();
+} catch (InvalidArgumentException $e) {
+    echo "Error: " . $e->getMessage() . "\n\n" . DmarcReportFetcher::importUsage();
+    exit(1);
 } catch (Exception $e) {
     echo "Fatal error: " . $e->getMessage() . "\n";
     exit(1);

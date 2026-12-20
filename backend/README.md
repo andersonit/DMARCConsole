@@ -27,6 +27,21 @@ php fetch_reports.php
   `imap_password`, ...) live in the `admin_settings` table and are managed
   from the admin panel.
 
+**File import mode:** instead of fetching, local aggregate report files
+can be imported directly — e.g. historical reports exported from another
+DMARC tool when migrating:
+
+```bash
+php fetch_reports.php --file report.xml
+php fetch_reports.php --dir /path/to/exported-reports
+```
+
+Both options are repeatable and accept `.xml`, `.gz` and `.zip` files.
+Imported files go through the same processing as mailbox attachments,
+including duplicate detection, so re-importing an existing report is a
+no-op. The command prints one result line per file plus a summary, and
+exits non-zero only when nothing could be imported at all.
+
 ### 2. `summary_report.php` - Summary Report Generator
 
 Generates and emails summary reports to the recipients configured in the
