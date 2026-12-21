@@ -38,6 +38,8 @@ Read only the first line and you would say "SPF passed." Read the verdict and SP
 
 DMARCConsole keeps these as separate facts in the report detail view (Reports → DMARC Reports → View on the report). Each record row leads with the overall DMARC verdict, then a DKIM column and an SPF column. Each mechanism column shows the result DMARC acted on — the *alignment* result — with the raw authentication result and the domain it belongs to underneath it (for example, "em.vendor-mail.net: pass"), plus the DKIM selector where there is one. When a source looks contradictory — passing and failing at the same time — you are almost always looking at an authentication pass paired with an alignment failure.
 
+![Report detail for the Microsoft report discussed below — the record’s SPF column shows Fail (the alignment result) with “em.vendor-mail.net: pass” (the authentication result) underneath it](images/report-detail-alignment.png)
+
 ## The common failure patterns
 
 Nearly every legitimate-but-failing source is one of these five. Each is stated as: what the report shows, why it happens, and the fix.
