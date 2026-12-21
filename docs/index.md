@@ -43,8 +43,10 @@ Public License v3.0** (AGPLv3).
 - **User Guide** *(planned)* — a tour of every screen in the panel.
 - **DNS Setup Guides** *(planned)* — the recommended DNS records for each
   report type, and the monitoring → quarantine → reject policy journey.
-- **Interpreting Reports** *(planned)* — what each report finding means
-  and what to do about it.
+- **[Interpreting Reports](interpreting-reports.md)** — what each report
+  finding means and what to do about it, including
+  [how to read an aggregate report](how-to-read-a-dmarc-aggregate-report.md)
+  and [SPF/DKIM alignment troubleshooting](spf-dkim-alignment-troubleshooting.md).
 - **Upgrading** *(planned)* — applying release-to-release database
   migrations.
 - **Docker Installation** *(planned)* — running DMARCConsole in a
