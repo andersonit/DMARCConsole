@@ -40,16 +40,16 @@ Public License v3.0** (AGPLv3).
 - **[Configuration](configuration.md)** — how configuration works (what
   lives in files, what lives in the database), the full System Settings
   reference, roles and permissions, MFA, and summary recipients.
-- **User Guide** *(planned)* — a tour of every screen in the panel.
-- **DNS Setup Guides** *(planned)* — the recommended DNS records for each
+- **[User Guide](user-guide.md)** — a tour of every screen in the panel.
+- **[DNS Setup Guides](dns-guides.md)** — the recommended DNS records for each
   report type, and the monitoring → quarantine → reject policy journey.
 - **[Interpreting Reports](interpreting-reports.md)** — what each report
   finding means and what to do about it, including
   [how to read an aggregate report](how-to-read-a-dmarc-aggregate-report.md)
   and [SPF/DKIM alignment troubleshooting](spf-dkim-alignment-troubleshooting.md).
-- **Upgrading** *(planned)* — applying release-to-release database
+- **[Upgrading](upgrading.md)** — applying release-to-release database
   migrations.
-- **Docker Installation** *(planned)* — running DMARCConsole in a
+- **[Docker Installation](docker.md)** — running DMARCConsole in a
   container against your existing database and mail servers.
 
 The documentation is versioned with the code in the
