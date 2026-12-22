@@ -1,3 +1,7 @@
+---
+description: "Why legitimate mail fails DMARC: SPF and DKIM alignment explained, the failure patterns behind almost every case, and a diagnosis flow for any source."
+---
+
 # SPF/DKIM alignment troubleshooting: why legitimate mail fails DMARC
 
 [Part 1 of this series](how-to-read-a-dmarc-aggregate-report.md) covered how to read an aggregate report. This part covers what to do about the most common problem those reports reveal: mail that is genuinely yours, sent by a system you pay for, failing DMARC — not because it failed authentication, but because it authenticated as the wrong domain. That is an alignment failure, and it is the number one reason legitimate mail gets junked or rejected when a domain moves to enforcement.

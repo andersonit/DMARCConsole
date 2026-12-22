@@ -12,6 +12,7 @@ copyright: >-
 
 theme:
   name: material
+  custom_dir: overrides
   palette:
     primary: custom
     accent: custom

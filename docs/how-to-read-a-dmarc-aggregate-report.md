@@ -1,3 +1,7 @@
+---
+description: "Learn to read a DMARC aggregate report: sources, authentication results, and dispositions explained - which failures need action and which are noise."
+---
+
 # How to read a DMARC aggregate report
 
 A DMARC aggregate report is a receiver's daily summary of the mail it saw claiming to be from your domain: who sent it, whether it authenticated, and what the receiver did with it. The raw report is an XML file, and nobody should have to read XML to protect their domain — DMARCConsole parses it into sources, counts, and pass/fail results for you. This guide explains what each piece of the report means, so the numbers in the panel make sense and you know which failures need action and which ones are just the internet being the internet.

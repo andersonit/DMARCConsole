@@ -1,3 +1,7 @@
+---
+description: "The DMARCConsole JSON API for scripts and automation: read report data and statistics, add domains and summary recipients, and authenticate requests."
+---
+
 # API Reference
 
 DMARCConsole has a small JSON API for scripts: monitoring dashboards,

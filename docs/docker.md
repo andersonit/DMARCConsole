@@ -1,3 +1,7 @@
+---
+description: "Run DMARCConsole in Docker: one container for the app and its scheduled background jobs, MariaDB alongside - no PHP or web server to configure on the host."
+---
+
 # Docker Installation
 
 DMARCConsole ships with a Docker setup that runs the whole application

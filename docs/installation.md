@@ -1,3 +1,7 @@
+---
+description: "Install DMARCConsole from the repository on a Linux server: the PHP web panel, background cron scripts, and nginx with PHP-FPM, step by step."
+---
+
 # Installation
 
 DMARCConsole is a PHP application in two parts: a web panel (the `admin/`

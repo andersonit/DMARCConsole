@@ -1,3 +1,7 @@
+---
+description: "How DMARCConsole configuration works: the three configuration layers, where each value lives, and how to change settings safely."
+---
+
 # Configuration
 
 ## How configuration works

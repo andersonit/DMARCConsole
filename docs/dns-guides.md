@@ -1,3 +1,7 @@
+---
+description: "Publish the DNS records DMARC reporting needs: DMARC rua/ruf, SPF, DKIM, MTA-STS, and TLS-RPT - what each record does and how to reach enforcement."
+---
+
 # DNS Setup Guides
 
 DMARC reporting is a DNS exercise: you publish records that tell

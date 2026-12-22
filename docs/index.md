@@ -1,3 +1,7 @@
+---
+description: "DMARCConsole documentation: install, configure, and use the free, self-hosted DMARC reporting console for aggregate, forensic, and TLS-RPT reports."
+---
+
 # DMARCConsole Documentation
 
 **DMARCConsole** is a free, self-hosted, single-admin reporting console for

@@ -1,3 +1,7 @@
+---
+description: "Upgrade DMARCConsole safely: back up the installation and database first, apply the new version, and verify the panel and background jobs afterwards."
+---
+
 # Upgrading
 
 ## Before you upgrade — back up

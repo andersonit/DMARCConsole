@@ -1,3 +1,7 @@
+---
+description: "Recover a DMARCConsole account two ways: the emailed password reset link, or the CLI emergency reset - and how lockouts and MFA interact with each."
+---
+
 # Password Reset and Account Recovery
 
 There are two ways back into a DMARCConsole account when a password

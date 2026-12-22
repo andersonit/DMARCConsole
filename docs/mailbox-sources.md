@@ -1,3 +1,7 @@
+---
+description: "Choose and configure the one report mailbox DMARCConsole reads: point your domains rua, ruf, and TLS-RPT records at it and connect the fetcher."
+---
+
 # Report Mailbox Sources
 
 DMARCConsole collects reports from **one** mailbox — the address your

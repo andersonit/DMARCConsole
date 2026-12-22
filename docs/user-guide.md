@@ -1,3 +1,7 @@
+---
+description: "A screen-by-screen tour of the DMARCConsole panel: dashboards, report detail views, analytics, and settings, with screenshots from a running install."
+---
+
 # User Guide
 
 A tour of the DMARCConsole panel, screen by screen. Every screenshot

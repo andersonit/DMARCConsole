@@ -1,3 +1,7 @@
+---
+description: "Understand DMARC aggregate, forensic, and TLS-RPT reports: what each one tells you, how to read the detail views, and what to do about failures."
+---
+
 # Interpreting Reports
 
 DMARCConsole collects three kinds of reports. This guide explains
