@@ -56,7 +56,10 @@ function revalidateAdminSession() {
         return true; // No database handle to check against
     }
     
-    $stmt = $conn->prepare("SELECT role, is_active, deleted_at, email, first_name, last_name FROM admin_users WHERE id = ?");
+    // session_version may not exist on a database that predates the
+    // password-reset migration; the prepare then fails and we fail
+    // open below, exactly as before this column existed.
+    $stmt = $conn->prepare("SELECT role, is_active, deleted_at, email, first_name, last_name, session_version FROM admin_users WHERE id = ?");
     if (!$stmt) {
         return true; // Fail open on a broken query rather than locking everyone out
     }
@@ -67,6 +70,24 @@ function revalidateAdminSession() {
     if (!$row || (int)$row['is_active'] !== 1 || $row['deleted_at'] !== null) {
         // Account gone, deactivated, or soft-deleted (Phase 3.7b):
         // end the session now
+        adminLogout();
+        return false;
+    }
+
+    // Password changed/reset since this session signed in (the reset
+    // flows bump session_version): end the session now, so a reset
+    // signs out every other browser. Sessions created before the
+    // column existed have no snapshot; accept them only while the
+    // version is still 0, so the first password change after the
+    // upgrade still signs them out.
+    $dbSessionVersion = isset($row['session_version']) ? (int)$row['session_version'] : 0;
+    if (!isset($_SESSION['admin_session_version'])) {
+        if ($dbSessionVersion !== 0) {
+            adminLogout();
+            return false;
+        }
+        $_SESSION['admin_session_version'] = 0;
+    } elseif ((int)$_SESSION['admin_session_version'] !== $dbSessionVersion) {
         adminLogout();
         return false;
     }
@@ -279,6 +300,12 @@ function completeAdminLogin($admin) {
     // that predate the must_change_password column, where the
     // feature is simply off.
     $_SESSION['admin_must_change_password'] = !empty($admin['must_change_password']);
+    // Session-version snapshot (password reset/change invalidation):
+    // revalidateAdminSession() compares it against the database on
+    // every request. Absent on pre-migration databases, where the
+    // feature is simply off.
+    $_SESSION['admin_session_version'] = isset($admin['session_version'])
+        ? (int)$admin['session_version'] : 0;
     
     // Update last login in database
     $stmt = $conn->prepare("UPDATE admin_users SET last_login = NOW(), last_login_ip = ? WHERE id = ?");
@@ -383,6 +410,8 @@ function adminLogout() {
     unset($_SESSION['admin_role']);
     unset($_SESSION['admin_last_activity']);
     unset($_SESSION['admin_login_time']);
+    unset($_SESSION['admin_session_version']);
+    unset($_SESSION['admin_must_change_password']);
     cancelAdminMfaChallenge();
 }
 

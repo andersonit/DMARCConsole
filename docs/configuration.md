@@ -244,6 +244,20 @@ the issuer label `DMARCConsole` and standard 6-digit / 30-second codes
     they can sign in with their password and re-enrol. Guard the
     super_admin account's backup codes accordingly.
 
+## Password reset and account recovery
+
+The sign-in page's **Forgot your password?** link emails a
+single-use reset link (one-hour expiry) to the address on file,
+provided outbound mail and `app_url` are configured with real values
+— see [Password Reset and Account Recovery](password-reset.md) for
+the requirements and the security properties (enumeration-safe
+responses, rate limiting, other sessions signed out on reset). When
+mail is not configured, that page says so and points at the
+command-line emergency reset, `backend/reset_admin_password.php`,
+which sets a named account's password from the host/container shell
+and forces a change at next sign-in. A password reset never changes
+MFA enrolment.
+
 ## The DNS checker
 
 **Domains → DNS Check** validates a monitored domain's published DMARC

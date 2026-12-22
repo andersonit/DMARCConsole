@@ -167,5 +167,9 @@ running without shell access.
 Click your name (top right) for **Profile**: change your password,
 and set up **MFA** — TOTP authenticator enrolment with single-use
 backup codes. Enable it on every Super Admin account; the login flow
-is Turnstile → password → MFA code, and a lost second factor can be
-reset by another Super Admin from User Management.
+is Turnstile → password → MFA code. A forgotten password can be
+reset from the sign-in page's **Forgot your password?** link (or,
+for the server operator, from the command line) — see
+[Password Reset and Account Recovery](password-reset.md). A lost
+second factor is a different problem: there is no in-panel MFA
+reset, so guard the backup codes.

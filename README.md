@@ -11,7 +11,7 @@ DMARCConsole polls a report mailbox — over IMAP, or through the Microsoft 365 
 - **Sender identification** — per-sender rollups with GeoIP (GeoLite2) location and ASN data, plus a plain-language diagnosis of why each failing stream failed (SPF/DKIM alignment, forwarding, mailing lists, and so on).
 - **Summary emails** — daily and weekly digests on a watermark schedule (everything since the previous summary, regardless of when reports arrived), with per-recipient domain selection so each recipient only gets the domains they care about.
 - **DMARC DNS checker** — validates a domain's DMARC record (rua/ruf membership, policy, alignment tags) and recommends a corrected record that preserves existing tags.
-- **Login security** — TOTP MFA with single-use backup codes, and Cloudflare Turnstile on the login form.
+- **Login security** — TOTP MFA with single-use backup codes, Cloudflare Turnstile on the login form, and password reset by emailed link or command line.
 - **Three-role admin model** — Super Admin, Admin, and Reporter (read-only), with sessions revalidated against the database on every request.
 - **Configurable retention** — report history is kept indefinitely by default, with a separate lifetime for processed report emails; both are set in the panel's Settings, where nearly all instance configuration lives (environment variables can override).
 

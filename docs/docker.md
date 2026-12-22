@@ -220,3 +220,8 @@ once that is the HTTPS address everything points the right way.
 - **No GeoIP data.** The first-start download needs outbound HTTPS.
   If it failed, the nightly job retries, and you can run it now with
   `docker compose exec app php backend/update_geoip_databases.php`.
+- **Locked out / forgot the admin password.** If outbound mail is
+  configured, use **Forgot your password?** on the sign-in page.
+  Otherwise reset it inside the app container:
+  `docker compose exec app php backend/reset_admin_password.php <username>`
+  — see [Password Reset and Account Recovery](password-reset.md).

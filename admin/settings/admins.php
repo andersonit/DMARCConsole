@@ -174,6 +174,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $reset_stmt->bind_param('si', $password_hash, $admin_id);
                 
                 if ($reset_stmt->execute()) {
+                    // Sign out the account's existing sessions
+                    // (session_version bump) and cancel any
+                    // outstanding emailed reset links.
+                    require_once __DIR__ . '/../inc/password_reset.php';
+                    if (isset($pdo)) {
+                        passwordResetBumpSessionVersion($pdo, $admin_id);
+                        try {
+                            $pdo->prepare("UPDATE admin_password_resets SET used_at = NOW()
+                                           WHERE admin_id = ? AND used_at IS NULL")
+                                ->execute([$admin_id]);
+                        } catch (Exception $e) {
+                            error_log('Password reset: token invalidation failed: ' . $e->getMessage());
+                        }
+                    }
                     // Get admin info for logging
                     $info_stmt = $conn->prepare("SELECT username, email FROM admin_users WHERE id = ?");
                     $info_stmt->bind_param('i', $admin_id);

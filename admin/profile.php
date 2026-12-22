@@ -138,6 +138,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $update_password_stmt->bind_param('si', $new_password_hash, $_SESSION['admin_id']);
                     
                     if ($update_password_stmt->execute()) {
+                        // Sign out every other session for this account
+                        // (session_version bump); this session adopts
+                        // the new version and stays signed in.
+                        require_once __DIR__ . '/inc/password_reset.php';
+                        if (isset($pdo)) {
+                            $newVersion = passwordResetBumpSessionVersion($pdo, $_SESSION['admin_id']);
+                            if ($newVersion !== null) {
+                                $_SESSION['admin_session_version'] = $newVersion;
+                            }
+                        }
                         // Log the activity
                         logAdminActivity($_SESSION['admin_id'], 'password_changed', 'admin', $_SESSION['admin_id'], 'Changed password');
                         

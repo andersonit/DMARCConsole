@@ -23,7 +23,8 @@ Highlights:
 - A DNS checker that validates each monitored domain's DMARC record
   against the reporting address you configured.
 - Login security: TOTP multi-factor authentication with single-use backup
-  codes, and optional Cloudflare Turnstile on the login form.
+  codes, optional Cloudflare Turnstile on the login form, and password
+  reset by emailed link or from the command line.
 - A three-role admin model (super_admin / admin / reporter) for giving
   others anything from full control to read-only report access.
 - Retention you control: report history in the database can be kept
@@ -47,6 +48,9 @@ Public License v3.0** (AGPLv3).
   finding means and what to do about it, including
   [how to read an aggregate report](how-to-read-a-dmarc-aggregate-report.md)
   and [SPF/DKIM alignment troubleshooting](spf-dkim-alignment-troubleshooting.md).
+- **[Password Reset and Account Recovery](password-reset.md)** — the
+  emailed reset link, and the command-line emergency reset for when
+  mail is not configured or you are locked out.
 - **[Upgrading](upgrading.md)** — applying release-to-release database
   migrations.
 - **[Docker Installation](docker.md)** — running DMARCConsole in a

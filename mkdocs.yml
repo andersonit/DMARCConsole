@@ -44,6 +44,7 @@ nav:
       - Overview: interpreting-reports.md
       - How to Read a DMARC Aggregate Report: how-to-read-a-dmarc-aggregate-report.md
       - SPF/DKIM Alignment Troubleshooting: spf-dkim-alignment-troubleshooting.md
+  - Password Reset and Account Recovery: password-reset.md
   - Upgrading: upgrading.md
   - Docker Installation: docker.md
   - API Reference: api.md

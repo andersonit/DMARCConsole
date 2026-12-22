@@ -122,6 +122,7 @@ CREATE TABLE `admin_users` (
   `last_name` varchar(100) DEFAULT NULL,
   `is_active` tinyint(1) DEFAULT 1,
   `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
+  `session_version` int(11) NOT NULL DEFAULT 0,
   `deleted_at` datetime DEFAULT NULL,
   `last_login` timestamp NULL DEFAULT NULL,
   `last_login_ip` varchar(45) DEFAULT NULL,
@@ -404,6 +405,46 @@ CREATE TABLE `api_tokens` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   UNIQUE KEY `token_hash` (`token_hash`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `admin_password_resets`
+--
+-- Emailed password-reset tokens (forgot-password flow). Only the
+-- SHA-256 hash of each token is stored; tokens are single-use
+-- (used_at) and expire after one hour by default.
+
+CREATE TABLE `admin_password_resets` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `admin_id` int(11) NOT NULL,
+  `token_hash` char(64) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `requested_ip` varchar(45) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `idx_admin_id` (`admin_id`),
+  KEY `idx_expires_at` (`expires_at`),
+  CONSTRAINT `fk_password_resets_admin` FOREIGN KEY (`admin_id`) REFERENCES `admin_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Table structure for table `admin_password_reset_attempts`
+--
+-- Rate-limit ledger for password-reset requests. Identifiers are
+-- stored hashed and every request is recorded (matching account or
+-- not), so the limiter cannot be used to enumerate accounts. Rows
+-- older than a day are pruned by the application.
+
+CREATE TABLE `admin_password_reset_attempts` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `identifier_hash` char(64) NOT NULL,
+  `ip_address` varchar(45) NOT NULL,
+  `created_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_identifier_created` (`identifier_hash`, `created_at`),
+  KEY `idx_ip_created` (`ip_address`, `created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;

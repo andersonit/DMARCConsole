@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/inc/bootstrap.php';
+require_once __DIR__ . '/inc/captcha.php';
 
 // Redirect if already logged in
 if (isAdminLoggedIn()) {
@@ -21,84 +22,14 @@ if (isAdminLoggedIn()) {
 // AND the selected provider's keys are both non-empty; otherwise the
 // login behaves exactly as it did before this feature was added.
 $captcha_config = dmarc_resolve_captcha($pdo ?? $conn ?? null);
-$captcha_active = !empty($captcha_config['enabled'])
-    && $captcha_config['site_key'] !== ''
-    && $captcha_config['secret_key'] !== '';
-
-/**
- * Verify a Cloudflare Turnstile token server-side via siteverify
- * (mirrors the Smarthost panel's verification call). Fails closed:
- * a missing token or any verification error returns false.
- * Uses REMOTE_ADDR, the same client-IP source as the login logging
- * (the vhost resolves the real IP from CF-Connecting-IP).
- */
-function verifyTurnstileToken($token, $secret_key) {
-    if ($token === '' || $secret_key === '') {
-        return false;
-    }
-    $data = [
-        'secret'   => $secret_key,
-        'response' => $token,
-        'remoteip' => $_SERVER['REMOTE_ADDR'] ?? ''
-    ];
-    $context = stream_context_create([
-        'http' => [
-            'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
-            'method'  => 'POST',
-            'content' => http_build_query($data),
-            'timeout' => 5
-        ]
-    ]);
-    $result = @file_get_contents('https://challenges.cloudflare.com/turnstile/v0/siteverify', false, $context);
-    if ($result === false) {
-        return false;
-    }
-    $decoded = json_decode($result, true);
-    return isset($decoded['success']) && $decoded['success'] === true;
-}
-
-/**
- * Verify a Google reCAPTCHA (v2) token server-side via siteverify.
- * Same contract as verifyTurnstileToken(): fails closed on a missing
- * token or any verification error.
- */
-function verifyRecaptchaToken($token, $secret_key) {
-    if ($token === '' || $secret_key === '') {
-        return false;
-    }
-    $data = [
-        'secret'   => $secret_key,
-        'response' => $token,
-        'remoteip' => $_SERVER['REMOTE_ADDR'] ?? ''
-    ];
-    $context = stream_context_create([
-        'http' => [
-            'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
-            'method'  => 'POST',
-            'content' => http_build_query($data),
-            'timeout' => 5
-        ]
-    ]);
-    $result = @file_get_contents('https://www.google.com/recaptcha/api/siteverify', false, $context);
-    if ($result === false) {
-        return false;
-    }
-    $decoded = json_decode($result, true);
-    return isset($decoded['success']) && $decoded['success'] === true;
-}
-
-/**
- * Verify the selected provider's CAPTCHA token from the login POST.
- */
-function verifyCaptchaToken($config) {
-    if ($config['provider'] === 'recaptcha') {
-        return verifyRecaptchaToken($_POST['g-recaptcha-response'] ?? '', $config['secret_key']);
-    }
-    return verifyTurnstileToken($_POST['cf-turnstile-response'] ?? '', $config['secret_key']);
-}
+$captcha_active = captchaIsActive($captcha_config);
 
 $error = '';
 $success = '';
+if (!empty($_SESSION['admin_login_success'])) {
+    $success = $_SESSION['admin_login_success'];
+    unset($_SESSION['admin_login_success']);
+}
 
 // Cancel a pending MFA challenge ("back to login" link)
 if (isset($_GET['cancel_mfa'])) {
@@ -433,6 +364,12 @@ $brand_logo = $brand['logo_url'] !== '' ? $brand['logo_url'] : '/assets/logo-whi
                     <i class="bi bi-box-arrow-in-right me-2"></i>
                     Sign In
                 </button>
+
+                <div class="text-center mt-3">
+                    <a href="/forgot-password.php" class="text-decoration-none">
+                        <i class="bi bi-key me-1"></i>Forgot your password?
+                    </a>
+                </div>
             </form>
             <?php endif; ?>
             

@@ -145,7 +145,10 @@ function phpMail($emailTo, $emailSubject, $emailBody, $replyToEmail = null, $rep
         $mail->Timeout = 10;
         $mail->isSMTP();
         $mail->Host = SMTP_HOST;
-        $mail->SMTPAuth = true;
+        // Authenticate only when a username is configured, so an
+        // unauthenticated local relay (e.g. Postfix on localhost)
+        // works instead of failing on an empty AUTH attempt.
+        $mail->SMTPAuth = defined('SMTP_USER') && SMTP_USER !== '';
         $mail->Username = SMTP_USER;
         $mail->Password = SMTP_PASS;
         $smtp_encryption = defined('SMTP_ENCRYPTION') ? SMTP_ENCRYPTION : 'starttls';

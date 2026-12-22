@@ -381,7 +381,7 @@ mysql -u dmarcconsole -p dmarcconsole < db/schema.sql
 mysql -u dmarcconsole -p dmarcconsole < db/seed.sql
 ```
 
-`schema.sql` creates all 13 tables. `seed.sql` inserts the 53 default
+`schema.sql` creates all 17 tables. `seed.sql` inserts the 53 default
 rows of the `admin_settings` table: instance-specific values are
 `example.com` placeholders and every credential field is empty, to be
 filled in from the panel after sign-in (step 8). **No admin user is
@@ -457,6 +457,11 @@ Then insert the account (the `admin_users` columns are from
 INSERT INTO admin_users (username, email, password_hash, role, is_active)
 VALUES ('admin', 'you@example.com', 'PASTE_THE_HASH_HERE', 'super_admin', 1);
 ```
+For an existing account whose password is simply lost, do not edit
+the database by hand — use the emailed reset link or the
+command-line emergency reset described in
+[Password Reset and Account Recovery](password-reset.md).
+
 Next: the [Configuration](configuration.md) reference explains every
 setting, the role model, and how summary recipients and the daily
 summary watermark behave.
